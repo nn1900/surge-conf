@@ -17,6 +17,9 @@ tcp-concurrent: true
 
 external-controller: 127.0.0.1:{{client.controllerPort}}
 secret: "{{client.secret}}"
+# zashboard, uploaded by deploy.mjs into <home>/ui and served on the controller
+# port at /ui/. No external-ui-url: the server can't download it itself.
+external-ui: ui
 
 # GEOIP,CN reads Country.mmdb from the home directory (-d), which deploy.mjs
 # fills. The server can't reach GitHub, so it must never try to update it.

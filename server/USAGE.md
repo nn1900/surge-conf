@@ -65,6 +65,17 @@ also goes through mihomo.
 - Don't edit `/etc/mihomo/config.yaml` on a server. It is generated, and the next
   deploy overwrites it. Change `server/` in the surge-conf repo and redeploy.
 
+## Web UI (zashboard)
+
+Each server serves zashboard on its control API port, at `/ui/`, on loopback
+only. Reach it from your Mac through an SSH tunnel:
+```sh
+ssh -N -L 19090:127.0.0.1:9090 olap.zhichetech.com     # app: 127.0.0.1:9091
+```
+Open `http://127.0.0.1:19090/ui/`. Add the backend `http://127.0.0.1:19090`
+with the secret from `grep '^secret' /etc/mihomo/config.yaml`. From there you
+can switch exits, test latency, watch connections and read the logs.
+
 ## Check and troubleshoot
 
 ```sh

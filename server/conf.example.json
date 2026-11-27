@@ -20,6 +20,9 @@
   "xray": {
     "version": "v26.10.31"
   },
+  "zashboard": {
+    "version": "v3.30.0"
+  },
   "clients": [
     {
       "name": "server1",

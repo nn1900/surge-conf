@@ -116,6 +116,7 @@ function validate(cfg) {
   }
   for (const k of ['version', 'asset']) need(cfg.mihomo, k, 'mihomo')
   need(cfg.xray, 'version', 'xray')
+  need(cfg.zashboard, 'version', 'zashboard')
   if (!cfg.exits?.length) problems.push('exits is empty')
   const names = new Set()
   for (const [i, e] of (cfg.exits ?? []).entries()) {

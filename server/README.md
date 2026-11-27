@@ -38,7 +38,9 @@ export http_proxy=http://127.0.0.1:7890 https_proxy=http://127.0.0.1:7890 no_pro
 China, private ranges, Tailscale and Alibaba Cloud go direct; everything else
 goes to the `Proxy` group, whose default is the client's `defaultExit`. Switch
 exits through the controller on `127.0.0.1:<controllerPort>` (bearer: the
-client's `secret`); the choice survives restarts. All clients share the exits'
+client's `secret`); the choice survives restarts. The same port serves the
+zashboard web UI at `/ui/` (version in `conf.json`, uploaded by deploy like
+the binaries); reach it through `ssh -L`. All clients share the exits'
 credentials; each has its own ports and controller secret.
 
 ## Compatibility notes

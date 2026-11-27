@@ -2,7 +2,7 @@
 // Install what server/gen.mjs renders, over SSH.
 //
 //   node server/deploy.mjs exits [name...]     xray + VLESS+Reality inbound on each VPS
-//   node server/deploy.mjs clients [name...]   mihomo on each headless server
+//   node server/deploy.mjs clients [name...]   mihomo (and its zashboard web UI) on each headless server
 //   node server/deploy.mjs all                 every exit first, then every client
 //   --dry-run                                  render and download, but touch no host
 //
@@ -128,16 +128,32 @@ async function deployClients(cfg) {
   const bin = join(cache, `mihomo-${cfg.mihomo.version}`)
   writeFileSync(bin, gunzipSync(readFileSync(gz)), { mode: 0o755 })
   const mmdb = await asset('MetaCubeX/meta-rules-dat', 'latest', 'country.mmdb')
+  const ui = await dashboard(cfg.zashboard.version)
   for (const c of picked) {
-    step(`client ${c.name} (${c.ssh}): mihomo ${cfg.mihomo.version} on 127.0.0.1:${c.port}, controller :${c.controllerPort}`)
-    await deployClient(c, bin, mmdb)
+    step(`client ${c.name} (${c.ssh}): mihomo ${cfg.mihomo.version} on 127.0.0.1:${c.port}, controller and zashboard on :${c.controllerPort}`)
+    await deployClient(c, bin, mmdb, ui)
   }
 }
 
-async function deployClient(c, bin, mmdb) {
+// zashboard ships as a zip; repack it as a tarball so the server needs only
+// tar (unzip is missing on some of them). The no-fonts build fetches nothing
+// from a CDN, which the servers' users may not reach either.
+async function dashboard(version) {
+  const zip = await asset('Zephyruso/zashboard', version, 'dist-no-fonts.zip')
+  const dir = join(cache, `zashboard-${version}`)
+  const tgz = join(cache, `zashboard-${version}.tar.gz`)
+  execFileSync('rm', ['-rf', dir])
+  execFileSync('unzip', ['-q', zip, '-d', dir])
+  if (!existsSync(join(dir, 'dist', 'index.html'))) fail(`${basename(zip)} has no dist/index.html`)
+  execFileSync('tar', ['--no-xattrs', '--no-mac-metadata', '-czf', tgz, '-C', join(dir, 'dist'), '.'], { env: { ...process.env, COPYFILE_DISABLE: '1' } })
+  execFileSync('rm', ['-rf', dir])
+  return tgz
+}
+
+async function deployClient(c, bin, mmdb, ui) {
   const conf = paths.client(c)
   const dir = '/tmp/mihomo-deploy'
-  upload(c.ssh, dir, [bin, mmdb, conf, join(here, 'mihomo.service')])
+  upload(c.ssh, dir, [bin, mmdb, ui, conf, join(here, 'mihomo.service')])
   ssh(c.ssh, `
 D=${dir}
 id mihomo >/dev/null 2>&1 || useradd --system --user-group --home-dir /var/lib/mihomo --no-create-home --shell /usr/sbin/nologin mihomo
@@ -145,6 +161,9 @@ install -d -m 750 -o mihomo -g mihomo /var/lib/mihomo
 install -d -m 755 /etc/mihomo
 install -m 755 "$D/${basename(bin)}" /usr/local/bin/mihomo
 install -m 644 -o mihomo -g mihomo "$D/${basename(mmdb)}" /var/lib/mihomo/Country.mmdb
+rm -rf /var/lib/mihomo/ui.new && install -d -m 755 /var/lib/mihomo/ui.new
+tar -xzf "$D/${basename(ui)}" -C /var/lib/mihomo/ui.new --no-same-owner
+rm -rf /var/lib/mihomo/ui && mv /var/lib/mihomo/ui.new /var/lib/mihomo/ui
 install -m 640 -o root -g mihomo "$D/${basename(conf)}" /etc/mihomo/config.yaml
 runuser -u mihomo -- /usr/local/bin/mihomo -t -d /var/lib/mihomo -f /etc/mihomo/config.yaml >/dev/null
 install -m 644 "$D/mihomo.service" /etc/systemd/system/mihomo.service
