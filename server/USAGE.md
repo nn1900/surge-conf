@@ -10,6 +10,7 @@ it. How it's built and deployed: `README.md` in this folder.
 | olap | `ssh olap.zhichetech.com` | `127.0.0.1:7890` | `127.0.0.1:9090` |
 | app | `ssh app.zhichetech.com` | `127.0.0.1:7890` | `127.0.0.1:9091` (Prometheus has 9090) |
 | db | `ssh db.zhichetech.com` | `127.0.0.1:7890` | `127.0.0.1:9090` |
+| cowork | `ssh cowork.zhichetech.com` | `127.0.0.1:7890` | `127.0.0.1:9090` |
 
 Port 7890 speaks both HTTP and SOCKS5, on loopback only. China, private
 networks, Tailscale and Alibaba Cloud go direct even when the proxy is used.
