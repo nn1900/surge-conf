@@ -422,7 +422,39 @@ const mm = (() => {
 // ------------------------------------------------------------------- context
 
 
+// ------------------------------------------------------------ /etc/hosts
+
+// The macOS profile routes every name /etc/hosts maps straight to its
+// address. The IP rules are no-resolve, so a name no rule matches falls to
+// FINAL and the proxy resolves it remotely, past /etc/hosts: a local dev
+// host then reaches the public server instead of this Mac. Rendered at gen
+// time; edit /etc/hosts, then gen again.
+const kHostsFile = '/etc/hosts'
+const kIgnoredHosts = new Set(['localhost', 'broadcasthost'])
+
+const localHosts = (() => {
+  if (!existsSync(kHostsFile)) return []
+  const seen = new Map()
+  for (const raw of readFileSync(kHostsFile, 'utf8').split('\n')) {
+    const line = raw.replace(/#.*/, '').trim()
+    if (!line) continue
+    const [ip, ...names] = line.split(/\s+/)
+    // IPv4 only: the profile runs with ipv6 = false.
+    if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip) || ip === '255.255.255.255') continue
+    for (const name of names) {
+      const host = name.toLowerCase()
+      if (kIgnoredHosts.has(host) || seen.has(host)) continue
+      seen.set(host, ip)
+    }
+  }
+  return [...seen].map(([host, ip]) => ({ host, ip }))
+})()
+
 const computed = {
+  // [Host] pins each name to its /etc/hosts address; [Rule] sends it DIRECT
+  // ahead of every other rule.
+  'localHosts.surgeHost': localHosts.map((x) => `${x.host} = ${x.ip}`).join('\n'),
+  'localHosts.surgeRules': localHosts.map((x) => `DOMAIN,${x.host},DIRECT`).join('\n'),
   'vps.names': list(vps.map((v) => q(v.name))),
   'vps.relayNames': list(vps.map((v) => q(v.relayName))),
   'vps.allNames': list([...vps.map((v) => q(v.name)), ...vps.map((v) => q(v.relayName))]),
