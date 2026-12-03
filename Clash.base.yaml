@@ -782,9 +782,9 @@ rules:
   - RULE-SET,Proxy,Proxy
 
   - RULE-SET,Domestic,Domestic
-  - RULE-SET,LAN,DIRECT
-  - RULE-SET,Domestic_IPs,Domestic
-  - RULE-SET,ASN_China,Domestic
+  - RULE-SET,LAN,DIRECT,no-resolve
+  - RULE-SET,Domestic_IPs,Domestic,no-resolve
+  - RULE-SET,ASN_China,Domestic,no-resolve
 
-  - GEOIP,CN,Domestic
+  - GEOIP,CN,Domestic,no-resolve
   - MATCH,Others
