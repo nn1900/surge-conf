@@ -29,6 +29,9 @@
 // {{#macminitw}} / {{#macminitwClash}} and the macminitw.* tokens; all of them
 // render empty when conf-gen.json has no such section.
 //
+// {{clashPayload.Name}} renders Rules/Name.list as an inline rule-provider
+// payload, for lists this repo maintains rather than fetches.
+//
 // Adding a third VPS, a second subscription, or switching a node to another
 // protocol is an edit to conf-gen.json. Templates and this script do not change.
 //
@@ -460,10 +463,24 @@ const lists = {
 
 // -------------------------------------------------------------------- render
 
+// {{clashPayload.Name}}: Rules/Name.list as the payload of an inline Clash
+// rule-provider, so a list maintained here feeds both engines.
+const clashPayload = (name) => {
+  const file = join(root, 'Rules', `${name}.list`)
+  if (!existsSync(file)) return null
+  const rules = readFileSync(file, 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'))
+  if (!rules.length) fail(`Rules/${name}.list has no rules`, ['An inline rule-provider needs at least one.'])
+  return rules.map((r) => `      - ${JSON.stringify(r)}`).join('\n')
+}
+
 const missing = new Set()
 const lookup = (key, scope) => {
   if (scope && Object.prototype.hasOwnProperty.call(scope, key)) return String(scope[key])
   if (Object.prototype.hasOwnProperty.call(computed, key)) return computed[key]
+  if (key.startsWith('clashPayload.')) {
+    const payload = clashPayload(key.slice('clashPayload.'.length))
+    if (payload !== null) return payload
+  }
   missing.add(key)
   return `{{${key}}}`
 }

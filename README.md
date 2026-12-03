@@ -3,6 +3,8 @@
 Surge profiles for macOS and iOS plus a matching Clash/mihomo profile, all
 generated from templates so no credential is ever committed. The dler-io rule
 sets are vendored for Surge; the Clash profile pulls the same lists remotely.
+The per-vendor AI lists (`Rules/Anthropic.list`, `OpenAI.list`, `Gemini.list`)
+are maintained here instead, and the Clash profile inlines them at generation.
 
 ## Layout
 
@@ -10,7 +12,7 @@ sets are vendored for Surge; the Clash profile pulls the same lists remotely.
 *.base.ini / *.base.yaml / *.base.conf   tracked    templates, no secrets
 conf-gen.json                            gitignored your providers
 .conf/                                   gitignored rendered profiles
-Rules/                                   tracked    64 vendored rule sets
+Rules/                                   tracked    64 vendored rule sets, 3 AI vendor lists
 scripts/                                 tracked    gen, link, sync
 wiki/clash.md                            notes on the Clash ecosystem
 ```

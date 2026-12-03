@@ -139,6 +139,19 @@ proxy-groups:
     tolerance: 100
     expected-status: 204   # a captive portal answering 200 is not a live node
 
+  # One group per AI vendor so each can keep its own exit; AI Suite takes the rest.
+  - name: "Anthropic"
+    type: select
+    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+
+  - name: "OpenAI"
+    type: select
+    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+
+  - name: "Gemini"
+    type: select
+    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+
   - name: "AI Suite"
     type: select
     proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
@@ -174,6 +187,23 @@ proxy-groups:
     proxies: ["Proxy", "DIRECT", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
 rule-providers:
+  # The vendor AI lists are this repo's own Rules/*.list, inlined at generation
+  # so Surge and Clash route them the same.
+  Anthropic:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Anthropic}}
+  OpenAI:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.OpenAI}}
+  Gemini:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Gemini}}
   LAN:
     type: http
     behavior: classical
@@ -697,27 +727,14 @@ rule-providers:
 
 rules:
   # Resolve AI destinations at the selected remote proxy, before IP-based rules.
-  # Claude hosts the upstream list lacks: MCP, login, CDN, telemetry and
-  # identity checks share the AI exit so Anthropic sees one IP. The IP rules
-  # catch new or encrypted-SNI hostnames.
-  - DOMAIN-SUFFIX,claudemcpclient.com,AI Suite
-  - DOMAIN-SUFFIX,claudemcpcontent.com,AI Suite
-  - DOMAIN,anthropic.auth0.com,AI Suite
-  - DOMAIN,anthropic-com.ghost.io,AI Suite
-  - DOMAIN,servd-anthropic-website.b-cdn.net,AI Suite
-  - DOMAIN-KEYWORD,sentry,AI Suite
-  - DOMAIN-KEYWORD,datadog,AI Suite
-  - DOMAIN-KEYWORD,sift,AI Suite
-  - DOMAIN,cdn.usefathom.com,AI Suite
-  - DOMAIN-SUFFIX,withpersona.com,AI Suite
-  - DOMAIN-SUFFIX,frompersona.com,AI Suite
-  - DOMAIN,maps.googleapis.com,AI Suite
-  # NTP shares the exit too.
-  - GEOSITE,category-ntp,AI Suite
-  - DST-PORT,123,AI Suite
-  - IP-CIDR,160.79.104.0/21,AI Suite,no-resolve
-  - IP-CIDR6,2607:6bc0::/32,AI Suite,no-resolve
-  - IP-ASN,399358,AI Suite,no-resolve
+  # Vendor lists come first; the upstream AI_Suite list still names their hosts
+  # but only catches what they leave.
+  - RULE-SET,Anthropic,Anthropic
+  - RULE-SET,OpenAI,OpenAI
+  - RULE-SET,Gemini,Gemini
+  # NTP takes Anthropic's exit.
+  - GEOSITE,category-ntp,Anthropic
+  - DST-PORT,123,Anthropic
   - RULE-SET,AI_Suite,AI Suite
   - RULE-SET,AdBlock,AdBlock
 
