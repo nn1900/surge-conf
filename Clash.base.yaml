@@ -158,6 +158,12 @@ proxy-groups:
 
   # Every routing group offers the connectivity providers after its usual
   # default: VPSes, Taiwan Home, and each subscription as one group entry.
+  # All Google services but YouTube (Streaming) and Google's AI (Gemini), so
+  # sign-in, Pay and the shared CDNs leave from one IP. No DIRECT: blocked here.
+  - name: "Google"
+    type: select
+    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+
   - name: "Streaming"
     type: select
     proxies: ["Proxy", "DIRECT", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
@@ -204,6 +210,16 @@ rule-providers:
     behavior: classical
     payload:
 {{clashPayload.Gemini}}
+  Google_Shared:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Google_Shared}}
+  Google:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Google}}
   LAN:
     type: http
     behavior: classical
@@ -735,6 +751,7 @@ rules:
   # NTP takes Anthropic's exit.
   - GEOSITE,category-ntp,Anthropic
   - DST-PORT,123,Anthropic
+  - RULE-SET,Google_Shared,Google
   - RULE-SET,AI_Suite,AI Suite
   - RULE-SET,AdBlock,AdBlock
 
@@ -797,7 +814,9 @@ rules:
 
   - RULE-SET,Discord,Proxy
 
-  - RULE-SET,Google_FCM,Proxy
+  - RULE-SET,Google_FCM,Google
+  # After AdBlock, Special and YouTube, whose Google hosts keep their policies.
+  - RULE-SET,Google,Google
 
   - RULE-SET,Microsoft,Domestic
 

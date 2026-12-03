@@ -1,5 +1,6 @@
 # Google AI: Gemini, AI Studio, NotebookLM, Antigravity, Jules and the API.
-# Not vendored; taken from the dler-io AI Suite list.
+# Not vendored; taken from the dler-io AI Suite list. The shared Google hosts
+# the Gemini app also loads (fonts, apis, gstatic) are in Google.list.
 
 # > Google Gemini
 DOMAIN-SUFFIX,aisandbox-pa.googleapis.com
@@ -72,25 +73,3 @@ DOMAIN-SUFFIX,opal.goog
 DOMAIN-SUFFIX,opal.google
 DOMAIN-SUFFIX,opal.google.com
 DOMAIN-SUFFIX,opal.withgoogle.com
-
-# > Shared Google hosts the Gemini app loads
-# Exact hosts only, so the rest of Google keeps its existing policy.
-DOMAIN,apis.google.com
-DOMAIN,content-autofill.googleapis.com
-DOMAIN,csp.withgoogle.com
-DOMAIN,encrypted-tbn0.gstatic.com
-DOMAIN,encrypted-tbn1.gstatic.com
-DOMAIN,encrypted-tbn2.gstatic.com
-DOMAIN,encrypted-tbn3.gstatic.com
-DOMAIN,fonts.googleapis.com
-DOMAIN,fonts.gstatic.com
-DOMAIN,jnn-pa.googleapis.com
-DOMAIN,lh3.google.com
-DOMAIN,lh3.googleusercontent.com
-DOMAIN,lh5.googleusercontent.com
-DOMAIN,maps.gstatic.com
-DOMAIN,ogs.google.com
-DOMAIN,optimizationguide-pa.googleapis.com
-DOMAIN,play.google.com
-DOMAIN,ssl.gstatic.com
-DOMAIN,streetviewpixels-pa.googleapis.com

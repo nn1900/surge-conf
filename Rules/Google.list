@@ -1,0 +1,52 @@
+# Google: Search, accounts, Pay, Gmail, Drive, Android, Chrome, Firebase and
+# the shared CDNs. Not vendored; maintained here.
+# Google's AI services are in Gemini.list, YouTube in the Media lists, and
+# Special.list keeps dl.google.com and Safe Browsing on their domestic path.
+# All of those match before this list.
+
+# > Google domains
+DOMAIN-SUFFIX,google
+DOMAIN-SUFFIX,goog
+DOMAIN-SUFFIX,google.com
+DOMAIN-SUFFIX,googleapis.com
+DOMAIN-SUFFIX,googleapis.cn
+DOMAIN-SUFFIX,googleusercontent.com
+DOMAIN-SUFFIX,gstatic.com
+DOMAIN-SUFFIX,gstatic.cn
+DOMAIN-SUFFIX,ggpht.com
+DOMAIN-SUFFIX,gvt0.com
+DOMAIN-SUFFIX,gvt1.com
+DOMAIN-SUFFIX,gvt2.com
+DOMAIN-SUFFIX,gvt3.com
+DOMAIN-SUFFIX,withgoogle.com
+DOMAIN-SUFFIX,googleblog.com
+DOMAIN-SUFFIX,googlesource.com
+DOMAIN-SUFFIX,googlecode.com
+DOMAIN-SUFFIX,gmail.com
+DOMAIN-SUFFIX,goo.gl
+DOMAIN-SUFFIX,g.co
+DOMAIN-SUFFIX,g.page
+DOMAIN-SUFFIX,recaptcha.net
+
+# > Android, Chrome
+DOMAIN-SUFFIX,android.com
+DOMAIN-SUFFIX,androidify.com
+DOMAIN-SUFFIX,chrome.com
+DOMAIN-SUFFIX,chromecast.com
+DOMAIN-SUFFIX,chromestatus.com
+DOMAIN-SUFFIX,chromeexperiments.com
+DOMAIN-SUFFIX,chromium.org
+
+# > Blogger, App Engine, Firebase
+DOMAIN-SUFFIX,blogger.com
+DOMAIN-KEYWORD,blogspot
+DOMAIN-SUFFIX,appspot.com
+DOMAIN-SUFFIX,firebaseio.com
+DOMAIN-SUFFIX,firebaseapp.com
+
+# > Country domains and anything else named google
+DOMAIN-KEYWORD,google
+
+# > Google address space
+IP-CIDR,173.194.0.0/16,no-resolve
+IP-CIDR,74.125.0.0/16,no-resolve
