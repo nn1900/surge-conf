@@ -65,9 +65,12 @@
     "          (default [\"surge\", \"clash\"]; drop clash for protocols mihomo",
     "          lacks, e.g. Snell v6), and tailscale (Surge only):",
     "          name, section, exitNode (default none), autoAddMagicDnsRule",
-    "          (default true), dnsServer (list; needed when the tailnet has no",
+    "          (default true; or per platform, e.g. { \"ios\": true, \"macos\": false }",
+    "          when the Mac runs the Tailscale app), dnsServer (list; needed when the tailnet has no",
     "          global nameservers, or lookups through the exit node fail).",
-    "          It signs in interactively, so it holds no secret.",
+    "          It signs in interactively unless authKey is set (a value or per",
+    "          platform, e.g. { \"ios\": \"tskey-auth-…\" }); interactive sign-in",
+    "          needs Surge's policy editor, which can't open a policy from Shared.ini.",
     "",
     "Renders: each node with underlying-proxy / dialer-proxy = via.name; the",
     "via.name group of hops; the group of nodes (+ tailscale policy) for",
@@ -94,7 +97,7 @@
         "clashParams": { "cipher": "2022-blake3-aes-128-gcm", "udp": true }
       }
     ],
-    "tailscale": { "name": "Tailnet", "section": "personal", "exitNode": "home-mac", "autoAddMagicDnsRule": false, "dnsServer": ["1.1.1.1", "8.8.8.8"] }
+    "tailscale": { "name": "Tailnet", "section": "personal", "exitNode": "home-mac", "autoAddMagicDnsRule": { "ios": true, "macos": false }, "dnsServer": ["1.1.1.1", "8.8.8.8"] }
   },
 
   "$comment_subscriptions": [
@@ -152,6 +155,7 @@
 
   "$comment_vars": "Plain {{TOKEN}} substitutions available to every template.",
   "vars": {
+    "CLASH_HOST_PINS": "local.pop.store = 192.168.0.10",
     "SURGE_API_KEY": "YOUR_SURGE_API_KEY",
     "CLASH_SECRET": "YOUR_CLASH_CONTROLLER_SECRET"
   },

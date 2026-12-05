@@ -56,8 +56,13 @@ sniffer:
     - "Mijia Cloud"
     - "+.push.apple.com"
 
+# Pinned names (conf-gen.json vars.CLASH_HOST_PINS), e.g. a local dev host on
+# the LAN; each also goes DIRECT first in rules: and skips fake-ip below.
+{{clashHostPins.hosts}}
+
 dns:
   enable: true
+  use-hosts: true
   listen: 0.0.0.0:1053
   ipv6: false
   enhanced-mode: fake-ip
@@ -73,6 +78,7 @@ dns:
     - "+.stun.playstation.net"
     - "+.xboxlive.com"
     - "+.pool.ntp.org"
+{{clashHostPins.fakeIpFilter}}
   default-nameserver:
     - 1.1.1.1
     - 8.8.8.8
@@ -742,6 +748,8 @@ rule-providers:
     proxy: DIRECT
 
 rules:
+  # Pinned hosts first: a LAN address only DIRECT can reach.
+{{clashHostPins.rules}}
   # Resolve AI destinations at the selected remote proxy, before IP-based rules.
   # Vendor lists come first; the upstream AI_Suite list still names their hosts
   # but only catches what they leave.
@@ -840,6 +848,11 @@ rules:
 
   - RULE-SET,Proxy,Proxy
 
+  # Domestic hosts the provider lacks; see Shared.base.ini.
+  - DOMAIN-SUFFIX,127.net,Domestic
+  - DOMAIN,perfops.byte-test.com,Domestic
+  - DOMAIN-SUFFIX,cloudflare-cn.com,Domestic
+  - DOMAIN,perfops.cloudflareperf.com,Domestic
   - RULE-SET,Domestic,Domestic
   - RULE-SET,LAN,DIRECT,no-resolve
   - RULE-SET,Domestic_IPs,Domestic,no-resolve

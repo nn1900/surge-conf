@@ -113,6 +113,35 @@ DNS settings. Surge's Tailscale policy otherwise has no resolver, and every
 hostname through the exit node fails with "No available upstream DNS server",
 while bare IPs still work.
 
+Set `tailscale.autoAddMagicDnsRule` per platform, e.g. `{ "ios": true,
+"macos": false }`, to reach tailnet devices from the iPhone (Surge is its only
+Tailscale client there) while the Mac leaves them to the Tailscale app. The
+exit node only carries Internet traffic, so both work at once.
+
+Tailnet names are not in public DNS, and on the iPhone neither
+`autoAddMagicDnsRule` nor a public resolver in `[Host]` got Safari an answer.
+What works: pin each name the iPhone needs in `vars.IOS_HOST_PINS`
+(`"<name> = <100.x>"`, rendered into `[Host]`; it holds addresses, so it lives
+in `conf-gen.json`, not a template). `exitNode` also takes a value per platform
+(`{ "ios": "none" }`): with the exit node offline, the policy stopped reaching
+tailnet peers at all.
+
+Tailnet peers (`100.64.0.0/10`, `*.ts.net`) go to the `Tailnet Peers` group,
+chosen per device: keep `Direct` on a Mac running the Tailscale app, and pick
+`Tailnet` on the iPhone, where the system has no route to `100.x` and DIRECT
+silently goes nowhere.
+
+The Clash profile has the same pins for an Android phone in
+`vars.CLASH_HOST_PINS` (`"<name> = <ip>"` lines, e.g. a local dev host on the
+LAN). Each name becomes a `hosts:` entry (`dns.use-hosts` answers from it), is
+kept out of fake-ip so apps see the real address, and goes `DIRECT` ahead of
+every other rule. Clash has no tailnet integration here, so pin LAN addresses
+only.
+
+Interactive sign-in is stored per device and starts from Surge's policy
+editor, which can't open `Tailnet` because it comes from `Shared.ini`. Give the
+iPhone an auth key instead: `"authKey": { "ios": "tskey-auth-…" }`.
+
 `Rules/` is symlinked into the output rather than copied, because `RULE-SET`
 paths are relative to the profile. That keeps one copy on disk and always
 current, but it ties the output to this repo. `--standalone` copies instead,

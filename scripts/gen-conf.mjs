@@ -345,6 +345,8 @@ const list = (a) => a.join(', ')
 // Surge's parameter values are comma-separated; quote names with spaces.
 const sv = (s) => (/[\s"]/.test(s) ? `"${s}"` : s)
 
+const perPlatform = (v, platform) => (v && typeof v === 'object' ? v[platform] : v)
+
 const mm = (() => {
   const m = cfg.macminitw
   if (!m) return null
@@ -392,10 +394,17 @@ const mm = (() => {
   return {
     surgeNodes, clashNodes,
     surgeTailnet: ts ? `${tsName} = tailscale, section-name=${tsSection}` : '',
-    surgeTailscaleSection: ts
-      ? [`[Tailscale ${tsSection}]`, 'interactive-login = true',
-         `exit-node = ${ts.exitNode ?? 'none'}`,
-         `auto-add-magic-dns-rule = ${ts.autoAddMagicDnsRule ?? true}`,
+    surgeTailnetMember: ts ? `, ${sv(tsName)}` : '',
+    // autoAddMagicDnsRule and authKey take a value or one per platform
+    // ({ "ios": true, "macos": false }): a Mac running the Tailscale app should
+    // keep tailnet peers off this policy. Interactive sign-in needs Surge's
+    // policy editor, which can't reach a policy from an included file, so a
+    // platform with an authKey signs in with that instead.
+    surgeTailscaleSection: (platform) => ts
+      ? [`[Tailscale ${tsSection}]`,
+         perPlatform(ts.authKey, platform) ? `auth-key = ${perPlatform(ts.authKey, platform)}` : 'interactive-login = true',
+         `exit-node = ${perPlatform(ts.exitNode, platform) ?? 'none'}`,
+         `auto-add-magic-dns-rule = ${perPlatform(ts.autoAddMagicDnsRule, platform) ?? true}`,
          // Without it the policy uses the tailnet's DNS servers; a tailnet with
          // none fails every lookup through the exit node ("No available
          // upstream DNS server"). Queries are routed through the exit node.
@@ -455,6 +464,35 @@ const computed = {
   // ahead of every other rule.
   'localHosts.surgeHost': localHosts.map((x) => `${x.host} = ${x.ip}`).join('\n'),
   'localHosts.surgeRules': localHosts.map((x) => `DOMAIN,${x.host},DIRECT`).join('\n'),
+  // vars.IOS_HOST_PINS ("<name> = <ip>" lines, rendered into the iOS [Host]):
+  // each pinned name goes DIRECT ahead of every other rule, as /etc/hosts names
+  // do on macOS. Without it the name falls through to FINAL and a remote proxy
+  // tries to reach a LAN or tailnet address it cannot see.
+  // A tailnet address (100.64.0.0/10) goes to Tailnet Peers instead: DIRECT
+  // cannot reach it on the iPhone.
+  'iosHostPins.surgeRules': String(cfg.vars?.IOS_HOST_PINS ?? '').split('\n')
+    .map((l) => l.split('=').map((x) => x.trim())).filter(([host, ip]) => host && ip)
+    .map(([host, ip]) => {
+      const [a, b] = ip.split('.').map(Number)
+      const isTailnet = a === 100 && b >= 64 && b <= 127
+      return `DOMAIN,${host},${isTailnet ? 'Tailnet Peers' : 'DIRECT'}`
+    }).join('\n'),
+  // vars.CLASH_HOST_PINS ("<name> = <ip>" lines), the Clash twin of
+  // IOS_HOST_PINS for an Android phone: a top-level hosts: block mihomo's DNS
+  // answers from, the names kept out of fake-ip (so apps get the real LAN
+  // address), and a DIRECT rule for each ahead of every other rule, so a
+  // remote proxy never tries to reach a LAN address it cannot see.
+  ...(() => {
+    const pins = String(cfg.vars?.CLASH_HOST_PINS ?? '').split('\n')
+      .map((l) => l.split('=').map((x) => x.trim())).filter(([host, ip]) => host && ip)
+    return {
+      'clashHostPins.hosts': pins.length
+        ? ['hosts:', ...pins.map(([host, ip]) => `  ${JSON.stringify(host)}: ${ip}`)].join('\n')
+        : 'hosts: {}',
+      'clashHostPins.fakeIpFilter': pins.map(([host]) => `    - ${JSON.stringify(host)}`).join('\n'),
+      'clashHostPins.rules': pins.map(([host]) => `  - DOMAIN,${host},DIRECT`).join('\n'),
+    }
+  })(),
   'vps.names': list(vps.map((v) => q(v.name))),
   'vps.relayNames': list(vps.map((v) => q(v.relayName))),
   'vps.allNames': list([...vps.map((v) => q(v.name)), ...vps.map((v) => q(v.relayName))]),
@@ -476,7 +514,8 @@ const computed = {
   'subscriptions.use': `[${subs.map((s) => s.key).join(', ')}]`,
   relayGroup,
   'macminitw.surgeTailnet': mm?.surgeTailnet ?? '',
-  'macminitw.surgeTailscaleSection': mm?.surgeTailscaleSection ?? '',
+  'macminitw.surgeTailnetMember': mm?.surgeTailnetMember ?? '',
+  ...Object.fromEntries(platforms.map((p) => [`macminitw.surgeTailscaleSection.${p}`, mm?.surgeTailscaleSection(p) ?? ''])),
   'macminitw.surgeGroups': mm?.surgeGroups ?? '',
   'macminitw.surgeMember': mm?.surgeMember ?? '',
   'macminitw.surgeMemberLead': mm?.surgeMemberLead ?? '',
