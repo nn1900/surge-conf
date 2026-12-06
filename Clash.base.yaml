@@ -733,6 +733,11 @@ rule-providers:
     path: ./ruleset/Proxy.yaml
     interval: 86400
     proxy: DIRECT
+  GeolocationCN:
+    type: file
+    behavior: classical
+    format: text
+    path: ./Rules/GeolocationCN.list
   Domestic:
     type: http
     behavior: classical
@@ -849,6 +854,10 @@ rules:
 
   - RULE-SET,Steam,Proxy
 
+  # The upstream TikTok list also carries these; they serve Douyin and Toutiao.
+  - DOMAIN-SUFFIX,snssdk.com,Domestic
+  - DOMAIN-SUFFIX,ibyteimg.com,Domestic
+  - DOMAIN-SUFFIX,ipstatp.com,Domestic
   - RULE-SET,TikTok,Proxy
 
   - RULE-SET,Apple_Push,Apple
@@ -869,6 +878,142 @@ rules:
   - DOMAIN-SUFFIX,huya.com,Domestic
   - DOMAIN-SUFFIX,msstatic.com,Domestic
   - DOMAIN-SUFFIX,duowan.com,Domestic
+  # See Shared.base.ini. Keywords cover any host containing the word.
+  # snssdk.com, ibyteimg.com and ipstatp.com are matched ahead of TikTok.
+  - DOMAIN-KEYWORD,douyin,Domestic
+  - DOMAIN-KEYWORD,zijie,Domestic
+  - DOMAIN-KEYWORD,bytedance,Domestic
+  - DOMAIN-KEYWORD,huoshan,Domestic
+  - DOMAIN-SUFFIX,toutiao.com,Domestic
+  - DOMAIN-SUFFIX,toutiaoimg.com,Domestic
+  - DOMAIN-SUFFIX,toutiaostatic.com,Domestic
+  - DOMAIN-SUFFIX,ixigua.com,Domestic
+  - DOMAIN-SUFFIX,byteimg.com,Domestic
+  - DOMAIN-SUFFIX,pstatp.com,Domestic
+  - DOMAIN-SUFFIX,zjcdn.com,Domestic
+  - DOMAIN-SUFFIX,amemv.com,Domestic
+  - DOMAIN-SUFFIX,amemv.cn,Domestic
+  - DOMAIN-SUFFIX,amemv.net,Domestic
+  - DOMAIN-SUFFIX,toutiaovod.com,Domestic
+  - DOMAIN-SUFFIX,toutiaoapi.com,Domestic
+  - DOMAIN-SUFFIX,toutiaocdn.com,Domestic
+  - DOMAIN-SUFFIX,toutiaopage.com,Domestic
+  - DOMAIN-SUFFIX,toutiaohao.com,Domestic
+  - DOMAIN-SUFFIX,toutiaoimg.cn,Domestic
+  - DOMAIN-SUFFIX,toutiaoimg.net,Domestic
+  - DOMAIN-SUFFIX,ixiguavideo.com,Domestic
+  - DOMAIN-SUFFIX,365yg.com,Domestic
+  - DOMAIN-SUFFIX,bytednsdoc.com,Domestic
+  - DOMAIN-SUFFIX,bytetos.com,Domestic
+  - DOMAIN-SUFFIX,ibytedapm.com,Domestic
+  - DOMAIN-SUFFIX,bytegecko.com,Domestic
+  - DOMAIN-SUFFIX,bytegeckoext.com,Domestic
+  - DOMAIN-SUFFIX,bytescm.com,Domestic
+  - DOMAIN-SUFFIX,byteacctimg.com,Domestic
+  - DOMAIN-SUFFIX,bytecdn.com,Domestic
+  - DOMAIN-SUFFIX,bytecdn.net,Domestic
+  - DOMAIN-SUFFIX,bdurl.net,Domestic
+  - DOMAIN-SUFFIX,wmzfylgdsz.com,Domestic
+  - DOMAIN-SUFFIX,norglo.com,Domestic
+  - DOMAIN-SUFFIX,norglo.cn,Domestic
+  - DOMAIN-SUFFIX,ldhy.click,Domestic
+  - DOMAIN-SUFFIX,qrstuvwxyzab.com,Domestic
+  - DOMAIN-SUFFIX,0kkkkkt.com,Domestic
+  - DOMAIN-SUFFIX,cjjd14.com,Domestic
+  - DOMAIN-SUFFIX,qtaeixd.com,Domestic
+  - DOMAIN-SUFFIX,sjxydc.com,Domestic
+  - DOMAIN-SUFFIX,jomoxc.com,Domestic
+  - DOMAIN-SUFFIX,123pan.com,Domestic
+  - DOMAIN-SUFFIX,123clouddrive.net,Domestic
+  - DOMAIN-SUFFIX,okii.com,Domestic
+  - DOMAIN-SUFFIX,tiancaixing.com,Domestic
+  - DOMAIN-SUFFIX,tianwenca.com,Domestic
+  - DOMAIN-SUFFIX,dittocdn.com,Domestic
+  - DOMAIN-SUFFIX,redelight.cn,Domestic
+  - DOMAIN-SUFFIX,byteeffecttos.com,Domestic
+  - DOMAIN-SUFFIX,baike.com,Domestic
+  - DOMAIN-SUFFIX,qishui.com,Domestic
+  - DOMAIN-SUFFIX,qishui.cn,Domestic
+  - DOMAIN-SUFFIX,applogcdn.com,Domestic
+  - DOMAIN-SUFFIX,searchpstatp.com,Domestic
+  - DOMAIN-SUFFIX,hypercachenode.com,Domestic
+  - DOMAIN-SUFFIX,supercachenode.com,Domestic
+  - DOMAIN-SUFFIX,ultracachenode.com,Domestic
+  - DOMAIN-SUFFIX,ecombdapi.com,Domestic
+  - DOMAIN-SUFFIX,ecombdimg.com,Domestic
+  - DOMAIN-SUFFIX,ecombdstatic.com,Domestic
+  - DOMAIN-SUFFIX,ecombdvod.com,Domestic
+  - DOMAIN-SUFFIX,jinritemai.com,Domestic
+  - DOMAIN-SUFFIX,doubao.com,Domestic
+  - DOMAIN-SUFFIX,coze.cn,Domestic
+  - DOMAIN-SUFFIX,qianwen.com,Domestic
+  - DOMAIN-SUFFIX,tongyi.com,Domestic
+  - DOMAIN-SUFFIX,modelscope.cn,Domestic
+  - DOMAIN-SUFFIX,hunyuan.tencent.com,Domestic
+  - DOMAIN-SUFFIX,yuanbao.tencent.com,Domestic
+  - DOMAIN-SUFFIX,kimi.com,Domestic
+  - DOMAIN-SUFFIX,moonshot.cn,Domestic
+  - DOMAIN-SUFFIX,deepseek.com,Domestic
+  - DOMAIN-SUFFIX,chatglm.cn,Domestic
+  - DOMAIN-SUFFIX,zhipuai.cn,Domestic
+  - DOMAIN-SUFFIX,bigmodel.cn,Domestic
+  - DOMAIN-SUFFIX,minimaxi.com,Domestic
+  - DOMAIN-SUFFIX,hailuoai.com,Domestic
+  - DOMAIN-SUFFIX,hailuoai.video,Domestic
+  - DOMAIN-SUFFIX,stepfun.com,Domestic
+  - DOMAIN-SUFFIX,baichuan-ai.com,Domestic
+  - DOMAIN-SUFFIX,xfyun.cn,Domestic
+  - DOMAIN-SUFFIX,sensenova.cn,Domestic
+  - DOMAIN-SUFFIX,sensetime.com,Domestic
+  - DOMAIN-SUFFIX,longcat.chat,Domestic
+  - DOMAIN-SUFFIX,tiangong.cn,Domestic
+  - DOMAIN-SUFFIX,siliconflow.cn,Domestic
+  - DOMAIN-SUFFIX,kuaishou.com,Domestic
+  - DOMAIN-SUFFIX,kuaishou.cn,Domestic
+  - DOMAIN-SUFFIX,kuaishouapps.com,Domestic
+  - DOMAIN-SUFFIX,kuaishoupay.com,Domestic
+  - DOMAIN-SUFFIX,kuaishouzt.com,Domestic
+  - DOMAIN-SUFFIX,gifshow.com,Domestic
+  - DOMAIN-SUFFIX,ksapisrv.com,Domestic
+  - DOMAIN-SUFFIX,kskwai.com,Domestic
+  - DOMAIN-SUFFIX,kspkg.com,Domestic
+  - DOMAIN-SUFFIX,kwaicdn.com,Domestic
+  - DOMAIN-SUFFIX,kwaishop.com,Domestic
+  - DOMAIN-SUFFIX,kwaixiaodian.com,Domestic
+  - DOMAIN-SUFFIX,kwaiying.com,Domestic
+  - DOMAIN-SUFFIX,kwaizt.com,Domestic
+  - DOMAIN-SUFFIX,kwimgs.com,Domestic
+  - DOMAIN-SUFFIX,eckwai.com,Domestic
+  - DOMAIN-SUFFIX,ecukwai.com,Domestic
+  - DOMAIN-SUFFIX,inkuai.com,Domestic
+  - DOMAIN-SUFFIX,inkwai.com,Domestic
+  - DOMAIN-SUFFIX,wskwai.com,Domestic
+  - DOMAIN-SUFFIX,wsukwai.com,Domestic
+  - DOMAIN-SUFFIX,yximgs.com,Domestic
+  - DOMAIN-SUFFIX,viviv.com,Domestic
+  - DOMAIN-SUFFIX,qingque.cn,Domestic
+  - DOMAIN-SUFFIX,mojidoc.com,Domestic
+  - DOMAIN-SUFFIX,klingai.com,Domestic
+  - DOMAIN-SUFFIX,alikunlun.com,Domestic
+  - DOMAIN-SUFFIX,bcebos.com,Domestic
+  - DOMAIN-SUFFIX,baidubce.com,Domestic
+  - DOMAIN-SUFFIX,tencent-cloud.com,Domestic
+  - DOMAIN-SUFFIX,tliveplay.com,Domestic
+  - DOMAIN-SUFFIX,volces.com,Domestic
+  - DOMAIN-SUFFIX,volcengine.com,Domestic
+  - DOMAIN-SUFFIX,volccdn.com,Domestic
+  - DOMAIN-SUFFIX,bytecdn.cn,Domestic
+  - DOMAIN-SUFFIX,huaweicloud.com,Domestic
+  - DOMAIN-SUFFIX,myhuaweicloud.com,Domestic
+  - DOMAIN-SUFFIX,ksyun.com,Domestic
+  - DOMAIN-SUFFIX,ksyuncs.com,Domestic
+  - DOMAIN-SUFFIX,qiniu.com,Domestic
+  - DOMAIN-SUFFIX,jdcloud.com,Domestic
+  - DOMAIN-SUFFIX,jcloudcs.com,Domestic
+  - DOMAIN-SUFFIX,jdcloud-oss.com,Domestic
+  - DOMAIN-SUFFIX,ufileos.com,Domestic
+  # v2fly geosite:cn. See Shared.base.ini.
+  - RULE-SET,GeolocationCN,Domestic
   - RULE-SET,Domestic,Domestic
   - RULE-SET,LAN,DIRECT,no-resolve
   - RULE-SET,Domestic_IPs,Domestic,no-resolve

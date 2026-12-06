@@ -6,6 +6,8 @@ sets are vendored for Surge; the Clash profile pulls the same lists remotely.
 The per-vendor AI lists (`Rules/Anthropic.list`, `OpenAI.list`, `Gemini.list`)
 the Google lists (`Google.list`, `Google_Shared.list`) and `Meta.list` are
 maintained here instead, and the Clash profile inlines them at generation.
+`Rules/GeolocationCN.list` is a snapshot of v2fly `geosite:cn`, matched to
+`Domestic` ahead of the dler-io list.
 
 ## Layout
 
@@ -13,7 +15,7 @@ maintained here instead, and the Clash profile inlines them at generation.
 *.base.ini / *.base.yaml / *.base.conf   tracked    templates, no secrets
 conf-gen.json                            gitignored your providers
 .conf/                                   gitignored rendered profiles
-Rules/                                   tracked    64 vendored rule sets, 6 maintained here
+Rules/                                   tracked    64 vendored rule sets, 7 maintained here
 scripts/                                 tracked    gen, link, sync
 wiki/clash.md                            notes on the Clash ecosystem
 ```
