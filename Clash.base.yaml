@@ -170,6 +170,12 @@ proxy-groups:
     type: select
     proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
+  # Facebook, Instagram, WhatsApp, Messenger, Threads, Quest and Meta AI, so one
+  # account's apps leave from one IP. No DIRECT: blocked here.
+  - name: "Meta"
+    type: select
+    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+
   - name: "Streaming"
     type: select
     proxies: ["Proxy", "DIRECT", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
@@ -226,6 +232,11 @@ rule-providers:
     behavior: classical
     payload:
 {{clashPayload.Google}}
+  Meta:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Meta}}
   LAN:
     type: http
     behavior: classical
@@ -760,6 +771,8 @@ rules:
   - GEOSITE,category-ntp,Anthropic
   - DST-PORT,123,Anthropic
   - RULE-SET,Google_Shared,Google
+  # Before AI_Suite, which names meta.ai and meta.com too.
+  - RULE-SET,Meta,Meta
   - RULE-SET,AI_Suite,AI Suite
   - RULE-SET,AdBlock,AdBlock
 
