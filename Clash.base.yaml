@@ -78,6 +78,7 @@ dns:
     - "+.stun.playstation.net"
     - "+.xboxlive.com"
     - "+.pool.ntp.org"
+    - "+.ts.net"
 {{clashHostPins.fakeIpFilter}}
   default-nameserver:
     - 1.1.1.1
@@ -85,6 +86,7 @@ dns:
   nameserver:
     - https://cloudflare-dns.com/dns-query
     - https://dns.google/dns-query
+{{macminitw.clashNameserverPolicy}}
   proxy-server-nameserver:
     - https://cloudflare-dns.com/dns-query
 
@@ -112,6 +114,7 @@ proxies:
 {{clash}}
 
 {{/macminitwClash}}
+{{macminitw.clashTailnet}}
 proxy-providers:
 {{#subscriptions}}
 {{clashProvider}}
@@ -136,6 +139,7 @@ proxy-groups:
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 
 {{macminitw.clashGroups}}
+{{macminitw.clashTailnetPeers}}
   - name: "Auto - UrlTest"
     type: url-test
     hidden: true
@@ -764,8 +768,11 @@ rule-providers:
     proxy: DIRECT
 
 rules:
-  # Pinned hosts first: a LAN address only DIRECT can reach.
+  # Pinned hosts first: a LAN address only DIRECT can reach. A tailnet
+  # address goes to Tailnet Peers, which defaults to the Tailnet proxy.
 {{clashHostPins.rules}}
+  # Tailnet peers, and the Tailscale control plane kept off that proxy.
+{{macminitw.clashTailnetRules}}
   # Resolve AI destinations at the selected remote proxy, before IP-based rules.
   # Vendor lists come first; the upstream AI_Suite list still names their hosts
   # but only catches what they leave.

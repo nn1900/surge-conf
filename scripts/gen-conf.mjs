@@ -390,6 +390,11 @@ const mm = (() => {
   const clashNodes = nodes.filter((n) => n.engines.includes('clash'))
   const surgeMembers = [...surgeNodes.map((n) => q(n.name)), ...(ts ? [q(tsName)] : [])]
   if (!surgeMembers.length) fail(`macminitw group "${group}" would be empty`, ['Add a node or a tailscale policy.'])
+  // A Clash exit node is opt-in (exitNode.clash). Without one the proxy only
+  // reaches peers, so it does not belong in the group that picks an exit.
+  const clashExit = ts && perPlatform(ts.exitNode, 'clash')
+  const clashExitOn = Boolean(clashExit && clashExit !== 'none')
+  const clashMembers = [...clashNodes.map((n) => q(n.name)), ...(clashExitOn ? [q(tsName)] : [])]
 
   return {
     surgeNodes, clashNodes,
@@ -416,15 +421,50 @@ const mm = (() => {
     ].join('\n'),
     surgeMember: `, ${q(group)}`,
     surgeMemberLead: `${q(group)}, `,
-    // Clash: no Tailscale policy, and only the nodes that declare it.
-    clashGroups: clashNodes.length
+    // Mihomo joins the tailnet itself (type: tailscale). Without an exit node
+    // it only reaches peers, so it stays out of the exit group. A reusable
+    // auth key registers this phone as its own node; authKey.clash overrides,
+    // otherwise the iPhone's key is reused. state-dir keeps the two identities
+    // apart. With no key at all, mihomo prints a login URL on first start.
+    clashTailnet: ts
       ? [
-          `  - name: "${via}"`, `    type: select`, `    proxies: [${list(hops.map(q))}]`, '',
-          `  - name: "${group}"`, `    type: select`, `    proxies: [${list(clashNodes.map((n) => q(n.name)))}]`, '',
+          `  - name: ${q(tsName)}`,
+          `    type: tailscale`,
+          `    udp: true`,
+          `    hostname: clash-${tsSection}`,
+          `    state-dir: ./tailscale-${tsSection}`,
+          ...((perPlatform(ts.authKey, 'clash') || (ts.authKey && typeof ts.authKey === 'object' && ts.authKey.ios))
+            ? [`    auth-key: ${JSON.stringify(perPlatform(ts.authKey, 'clash') || ts.authKey.ios)}`] : []),
+          ...(clashExitOn ? [`    exit-node: ${JSON.stringify(clashExit)}`] : []),
         ].join('\n')
       : '',
-    clashMember: clashNodes.length ? `, ${q(group)}` : '',
-    clashMemberLead: clashNodes.length ? `${q(group)}, ` : '',
+    clashGroups: clashMembers.length
+      ? [
+          `  - name: "${via}"`, `    type: select`, `    proxies: [${list(hops.map(q))}]`, '',
+          `  - name: "${group}"`, `    type: select`, `    proxies: [${list(clashMembers)}]`, '',
+        ].join('\n')
+      : '',
+    clashMember: clashMembers.length ? `, ${q(group)}` : '',
+    clashMemberLead: clashMembers.length ? `${q(group)}, ` : '',
+    // Default is Tailnet: on Android, mihomo is the only Tailscale client.
+    clashTailnetPeers: ts
+      ? [`  - name: "Tailnet Peers"`, `    type: select`, `    proxies: [${q(tsName)}, "DIRECT"]`].join('\n')
+      : '',
+    // Control-plane names stay DIRECT. Sending them to Tailnet deadlocks:
+    // the node waits for the control connection, which waits for the node.
+    clashTailnetRules: ts
+      ? [
+          `  - DOMAIN-SUFFIX,tailscale.com,DIRECT`,
+          `  - DOMAIN-SUFFIX,tailscale.io,DIRECT`,
+          `  - DOMAIN-SUFFIX,ts.net,Tailnet Peers`,
+          `  - IP-CIDR,100.64.0.0/10,Tailnet Peers,no-resolve`,
+        ].join('\n')
+      : '',
+    // ts://<proxy> is mihomo's Tailscale DNS (v1.19.25+). A bare
+    // tailscale:// is rejected: "NameServer format error: missing tailscale …".
+    clashNameserverPolicy: ts
+      ? [`  nameserver-policy:`, `    "+.ts.net": ["ts://${tsName}"]`].join('\n')
+      : '',
   }
 })()
 
@@ -479,9 +519,10 @@ const computed = {
     }).join('\n'),
   // vars.CLASH_HOST_PINS ("<name> = <ip>" lines), the Clash twin of
   // IOS_HOST_PINS for an Android phone: a top-level hosts: block mihomo's DNS
-  // answers from, the names kept out of fake-ip (so apps get the real LAN
-  // address), and a DIRECT rule for each ahead of every other rule, so a
-  // remote proxy never tries to reach a LAN address it cannot see.
+  // answers from, the names kept out of fake-ip (so apps get the real
+  // address), and a rule for each ahead of every other rule. A LAN address
+  // goes DIRECT. A tailnet address goes to Tailnet Peers, since a remote
+  // proxy cannot reach 100.x and Android has no Tailscale app beside mihomo.
   ...(() => {
     const pins = String(cfg.vars?.CLASH_HOST_PINS ?? '').split('\n')
       .map((l) => l.split('=').map((x) => x.trim())).filter(([host, ip]) => host && ip)
@@ -490,7 +531,11 @@ const computed = {
         ? ['hosts:', ...pins.map(([host, ip]) => `  ${JSON.stringify(host)}: ${ip}`)].join('\n')
         : 'hosts: {}',
       'clashHostPins.fakeIpFilter': pins.map(([host]) => `    - ${JSON.stringify(host)}`).join('\n'),
-      'clashHostPins.rules': pins.map(([host]) => `  - DOMAIN,${host},DIRECT`).join('\n'),
+      'clashHostPins.rules': pins.map(([host, ip]) => {
+        const [a, b] = ip.split('.').map(Number)
+        const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
+        return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
+      }).join('\n'),
     }
   })(),
   'vps.names': list(vps.map((v) => q(v.name))),
@@ -519,6 +564,10 @@ const computed = {
   'macminitw.surgeGroups': mm?.surgeGroups ?? '',
   'macminitw.surgeMember': mm?.surgeMember ?? '',
   'macminitw.surgeMemberLead': mm?.surgeMemberLead ?? '',
+  'macminitw.clashTailnet': mm?.clashTailnet ?? '',
+  'macminitw.clashTailnetPeers': mm?.clashTailnetPeers ?? '',
+  'macminitw.clashTailnetRules': mm?.clashTailnetRules ?? '',
+  'macminitw.clashNameserverPolicy': mm?.clashNameserverPolicy ?? '',
   'macminitw.clashGroups': mm?.clashGroups ?? '',
   'macminitw.clashMember': mm?.clashMember ?? '',
   'macminitw.clashMemberLead': mm?.clashMemberLead ?? '',

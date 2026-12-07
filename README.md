@@ -107,8 +107,18 @@ Home Exit  = select, "Home Snell", "Home SS", "Tailnet"   # pick the exit
 `Home Exit` is also offered in `Proxy`; nothing routes to it by rule. These
 nodes stay out of `vps[]` because those become directly usable nodes with a
 `- Relay` twin. Clash gets only nodes whose `engines` include `clash` (mihomo
-has no Snell v6 and no Tailscale policy). Without the section, every token
-renders empty. Field reference: `conf-gen.example.json`.
+has no Snell v6). Without the section, every token renders empty. Field
+reference: `conf-gen.example.json`.
+
+Mihomo joins the tailnet itself, as a `tailscale` proxy named `Tailnet`.
+`100.64.0.0/10` and `*.ts.net` go to `Tailnet Peers`, which defaults to that
+proxy, and `*.ts.net` is resolved with mihomo's `ts://Tailnet` DNS. The
+control-plane names stay `DIRECT`, or the node waits on its own login. A
+reusable auth key is shared with the iPhone: Clash registers its own node and
+keeps it in `state-dir`. Set `authKey.clash` only to use a different key. Set
+`exitNode.clash` only when this phone should also exit
+through that node. Without it, `Tailnet` reaches peers and is not offered as
+an internet exit.
 
 Set `tailscale.dnsServer` unless the tailnet defines global nameservers in its
 DNS settings. Surge's Tailscale policy otherwise has no resolver, and every
@@ -136,9 +146,8 @@ silently goes nowhere.
 The Clash profile has the same pins for an Android phone in
 `vars.CLASH_HOST_PINS` (`"<name> = <ip>"` lines, e.g. a local dev host on the
 LAN). Each name becomes a `hosts:` entry (`dns.use-hosts` answers from it), is
-kept out of fake-ip so apps see the real address, and goes `DIRECT` ahead of
-every other rule. Clash has no tailnet integration here, so pin LAN addresses
-only.
+kept out of fake-ip so apps see the real address, and is routed ahead of every
+other rule: `DIRECT` for a LAN address, `Tailnet Peers` for a tailnet address.
 
 Interactive sign-in is stored per device and starts from Surge's policy
 editor, which can't open `Tailnet` because it comes from `Shared.ini`. Give the
