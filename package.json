@@ -13,6 +13,7 @@
     "link:surge": "./scripts/link-surge.sh",
     "serve:clash": "node scripts/serve-clash.mjs",
     "server:gen": "node server/gen.mjs",
-    "server:deploy": "node server/deploy.mjs"
+    "server:deploy": "node server/deploy.mjs",
+    "check": "npm run dev --prefix web"
   }
 }
