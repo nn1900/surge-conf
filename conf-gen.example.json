@@ -158,7 +158,7 @@
 
   "$comment_vars": "Plain {{TOKEN}} substitutions available to every template.",
   "vars": {
-    "CLASH_HOST_PINS": "local.pop.store = 192.168.0.10",
+    "CLASH_HOST_PINS": "local.domain.dev = 192.168.0.10",
     "SURGE_API_KEY": "YOUR_SURGE_API_KEY",
     "CLASH_SECRET": "YOUR_CLASH_CONTROLLER_SECRET"
   },
