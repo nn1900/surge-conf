@@ -317,3 +317,176 @@ IP-CIDR,1.255.62.0/24,no-resolve
 # > CN
 DOMAIN-SUFFIX,gov.cn
 DOMAIN-SUFFIX,cn
+
+# Names maintained here, ahead of the vendored China list.
+# snssdk.com, ibyteimg.com and ipstatp.com serve Douyin and Toutiao.
+# They are omitted from TikTok.list, which is the overseas app.
+DOMAIN-SUFFIX,snssdk.com
+DOMAIN-SUFFIX,ibyteimg.com
+DOMAIN-SUFFIX,ipstatp.com
+# Domestic hosts the vendored list lacks; IP rules are no-resolve, so they'd
+# fall to FINAL. 127.net is NetEase's CDN. perfops2.byte-test.com is
+# ByteDance's overseas probe, so only perfops is listed.
+DOMAIN-SUFFIX,127.net
+DOMAIN,perfops.byte-test.com
+DOMAIN-SUFFIX,cloudflare-cn.com
+DOMAIN,perfops.cloudflareperf.com
+# Huya: the site and its streams, its static CDN, and the duowan hosts it loads.
+DOMAIN-SUFFIX,huya.com
+DOMAIN-SUFFIX,msstatic.com
+DOMAIN-SUFFIX,duowan.com
+# douyin, zijie (字节), bytedance and huoshan match anywhere in the host, so
+# iesdouyin.com, zijieapi.com, bytedance.net and the huoshan CDNs are covered.
+# extended-matching also matches the HTTP Host and TLS SNI when the app dials
+# the CDN's IP directly, as Douyin live does (cdn_auth_dns).
+# snssdk.com, ibyteimg.com and ipstatp.com are omitted from TikTok.list.
+# ibytedtos.com and byteoversea.com stay on Proxy: v2fly marks them as not serving China.
+DOMAIN-KEYWORD,douyin
+DOMAIN-KEYWORD,zijie
+DOMAIN-KEYWORD,bytedance
+DOMAIN-KEYWORD,huoshan
+# Toutiao, Xigua and the ByteDance CDNs whose names carry none of those words.
+DOMAIN-SUFFIX,toutiao.com
+DOMAIN-SUFFIX,toutiaoimg.com
+DOMAIN-SUFFIX,toutiaostatic.com
+DOMAIN-SUFFIX,ixigua.com
+DOMAIN-SUFFIX,byteimg.com
+DOMAIN-SUFFIX,pstatp.com
+DOMAIN-SUFFIX,zjcdn.com
+DOMAIN-SUFFIX,amemv.com
+DOMAIN-SUFFIX,amemv.cn
+DOMAIN-SUFFIX,amemv.net
+DOMAIN-SUFFIX,toutiaovod.com
+DOMAIN-SUFFIX,toutiaoapi.com
+DOMAIN-SUFFIX,toutiaocdn.com
+DOMAIN-SUFFIX,toutiaopage.com
+DOMAIN-SUFFIX,toutiaohao.com
+DOMAIN-SUFFIX,toutiaoimg.cn
+DOMAIN-SUFFIX,toutiaoimg.net
+DOMAIN-SUFFIX,ixiguavideo.com
+DOMAIN-SUFFIX,365yg.com
+DOMAIN-SUFFIX,bytednsdoc.com
+DOMAIN-SUFFIX,bytetos.com
+DOMAIN-SUFFIX,ibytedapm.com
+DOMAIN-SUFFIX,bytegecko.com
+DOMAIN-SUFFIX,bytegeckoext.com
+DOMAIN-SUFFIX,bytescm.com
+DOMAIN-SUFFIX,byteacctimg.com
+DOMAIN-SUFFIX,bytecdn.com
+DOMAIN-SUFFIX,bytecdn.net
+DOMAIN-SUFFIX,bdurl.net
+# Disposable Douyin content domain (抖音视界有限公司); the name carries no keyword.
+DOMAIN-SUFFIX,wmzfylgdsz.com
+# PCDN edges Douyin dials on a high port. The same peer id is used on both.
+DOMAIN-SUFFIX,norglo.com
+DOMAIN-SUFFIX,norglo.cn
+DOMAIN-SUFFIX,ldhy.click
+DOMAIN-SUFFIX,qrstuvwxyzab.com
+DOMAIN-SUFFIX,0kkkkkt.com
+DOMAIN-SUFFIX,cjjd14.com
+DOMAIN-SUFFIX,qtaeixd.com
+DOMAIN-SUFFIX,sjxydc.com
+DOMAIN-SUFFIX,jomoxc.com
+# 123云盘 (西安一二三云计算). The download nodes are 123clouddrive.net.
+DOMAIN-SUFFIX,123pan.com
+DOMAIN-SUFFIX,123clouddrive.net
+# 小天才 kids watches. okii.com is 广东小天才科技; tiancaixing.com is
+# 广东天才星网络科技, which runs the watch app store.
+DOMAIN-SUFFIX,okii.com
+DOMAIN-SUFFIX,tiancaixing.com
+# Xiaohongshu (Rednote). xiaohongshu.com and xhscdn.com are in GeolocationCN.
+# rednote.com is the overseas site and stays on Proxy.
+DOMAIN-SUFFIX,tianwenca.com
+DOMAIN-SUFFIX,dittocdn.com
+DOMAIN-SUFFIX,redelight.cn
+# Effect assets, Douyin Baike and 汽水音乐. Their names carry none of the keywords.
+DOMAIN-SUFFIX,byteeffecttos.com
+DOMAIN-SUFFIX,baike.com
+DOMAIN-SUFFIX,qishui.com
+DOMAIN-SUFFIX,qishui.cn
+DOMAIN-SUFFIX,applogcdn.com
+DOMAIN-SUFFIX,searchpstatp.com
+DOMAIN-SUFFIX,hypercachenode.com
+DOMAIN-SUFFIX,supercachenode.com
+DOMAIN-SUFFIX,ultracachenode.com
+# Douyin Shop. ecombdapi.com is its API.
+DOMAIN-SUFFIX,ecombdapi.com
+DOMAIN-SUFFIX,ecombdimg.com
+DOMAIN-SUFFIX,ecombdstatic.com
+DOMAIN-SUFFIX,ecombdvod.com
+DOMAIN-SUFFIX,jinritemai.com
+# Chinese AI assistants and their APIs. Baidu's (文心) are already under baidu.com.
+# The overseas sites (qwen.ai, kimi.ai, moonshot.ai, minimax.io, z.ai) stay on Proxy.
+DOMAIN-SUFFIX,doubao.com
+DOMAIN-SUFFIX,coze.cn
+DOMAIN-SUFFIX,qianwen.com
+DOMAIN-SUFFIX,tongyi.com
+DOMAIN-SUFFIX,modelscope.cn
+DOMAIN-SUFFIX,hunyuan.tencent.com
+DOMAIN-SUFFIX,yuanbao.tencent.com
+DOMAIN-SUFFIX,kimi.com
+DOMAIN-SUFFIX,moonshot.cn
+DOMAIN-SUFFIX,deepseek.com
+DOMAIN-SUFFIX,chatglm.cn
+DOMAIN-SUFFIX,zhipuai.cn
+DOMAIN-SUFFIX,bigmodel.cn
+DOMAIN-SUFFIX,minimaxi.com
+DOMAIN-SUFFIX,hailuoai.com
+DOMAIN-SUFFIX,hailuoai.video
+DOMAIN-SUFFIX,stepfun.com
+DOMAIN-SUFFIX,baichuan-ai.com
+DOMAIN-SUFFIX,xfyun.cn
+DOMAIN-SUFFIX,sensenova.cn
+DOMAIN-SUFFIX,sensetime.com
+DOMAIN-SUFFIX,longcat.chat
+DOMAIN-SUFFIX,tiangong.cn
+DOMAIN-SUFFIX,siliconflow.cn
+# Kuaishou and its Chinese AI video app, Kling (klingai.com). kling.ai and
+# kwai.com are the overseas products and stay on Proxy. Ads stay blocked earlier.
+DOMAIN-SUFFIX,kuaishou.com
+DOMAIN-SUFFIX,kuaishou.cn
+DOMAIN-SUFFIX,kuaishouapps.com
+DOMAIN-SUFFIX,kuaishoupay.com
+DOMAIN-SUFFIX,kuaishouzt.com
+DOMAIN-SUFFIX,gifshow.com
+DOMAIN-SUFFIX,ksapisrv.com
+DOMAIN-SUFFIX,kskwai.com
+DOMAIN-SUFFIX,kspkg.com
+DOMAIN-SUFFIX,kwaicdn.com
+DOMAIN-SUFFIX,kwaishop.com
+DOMAIN-SUFFIX,kwaixiaodian.com
+DOMAIN-SUFFIX,kwaiying.com
+DOMAIN-SUFFIX,kwaizt.com
+DOMAIN-SUFFIX,kwimgs.com
+DOMAIN-SUFFIX,eckwai.com
+DOMAIN-SUFFIX,ecukwai.com
+DOMAIN-SUFFIX,inkuai.com
+DOMAIN-SUFFIX,inkwai.com
+DOMAIN-SUFFIX,wskwai.com
+DOMAIN-SUFFIX,wsukwai.com
+DOMAIN-SUFFIX,yximgs.com
+DOMAIN-SUFFIX,viviv.com
+DOMAIN-SUFFIX,qingque.cn
+DOMAIN-SUFFIX,mojidoc.com
+DOMAIN-SUFFIX,klingai.com
+# Domestic clouds the vendored list lacks. aliyuncs.com, myqcloud.com,
+# qiniucdn.com and upyun.com are already in it.
+DOMAIN-SUFFIX,alikunlun.com
+DOMAIN-SUFFIX,bcebos.com
+DOMAIN-SUFFIX,baidubce.com
+DOMAIN-SUFFIX,tencent-cloud.com
+# Tencent Cloud live playback. tlivecdn.com and tlivepush.com are in GeolocationCN.
+DOMAIN-SUFFIX,tliveplay.com
+DOMAIN-SUFFIX,volces.com
+DOMAIN-SUFFIX,volcengine.com
+DOMAIN-SUFFIX,volccdn.com
+DOMAIN-SUFFIX,bytecdn.cn
+DOMAIN-SUFFIX,huaweicloud.com
+DOMAIN-SUFFIX,myhuaweicloud.com
+DOMAIN-SUFFIX,ksyun.com
+DOMAIN-SUFFIX,ksyuncs.com
+DOMAIN-SUFFIX,qiniu.com
+DOMAIN-SUFFIX,jdcloud.com
+DOMAIN-SUFFIX,jcloudcs.com
+DOMAIN-SUFFIX,jdcloud-oss.com
+DOMAIN-SUFFIX,ufileos.com
