@@ -1,3 +1,4 @@
+import { hostPinKeys, normalizeHostPins, readHostPins } from '../../lib/host-pins.mjs'
 import { fields, fieldError, isObject, validateConfig } from './config.mjs'
 import { detectLocale, languageKey, locales, localizeDiagnostic, translate } from './i18n.mjs'
 
@@ -13,11 +14,15 @@ const icons = {
   save: '<path d="M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6"/>',
   generate: '<path d="M4 4h8l4 4v4m-4-8v5h4M4 4v16h8m1-3h8m-4-4 4 4-4 4"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
 }
 const $ = id => document.getElementById(id)
 const languageMenu = $('language')
 const staticText = [...document.querySelectorAll('[data-i18n]')].map(el => [el, el.textContent])
 const staticLabels = [...document.querySelectorAll('[data-i18n-label]')].map(el => [el, el.getAttribute('aria-label')])
+const settingsForm = $('settings-form')
+const localizedFields = new WeakMap()
 const browserLocale = () => detectLocale([...navigator.languages, navigator.language])
 let locale = browserLocale()
 let preference = 'auto'
@@ -34,6 +39,7 @@ function applyLanguage() {
   languageMenu.value = preference
   for (const [el, key] of staticText) el.textContent = t(key)
   for (const [el, key] of staticLabels) el.setAttribute('aria-label', t(key))
+  for (const el of settingsForm.querySelectorAll('*')) for (const apply of localizedFields.get(el)?.values() ?? []) apply()
 }
 
 const node = (tag, text = '') => {
@@ -41,18 +47,36 @@ const node = (tag, text = '') => {
   el.textContent = text
   return el
 }
+function localText(el, message, target = 'textContent') {
+  const apply = () => {
+    const text = typeof message === 'function' ? message() : t(message)
+    if (target === 'aria-label') el.setAttribute(target, text)
+    else el[target] = text
+  }
+  if (!localizedFields.has(el)) localizedFields.set(el, new Map())
+  localizedFields.get(el).set(target, apply)
+  apply()
+  return el
+}
+const localNode = (tag, message) => localText(node(tag), message)
 const pretty = value => JSON.stringify(value, null, 2)
 for (const el of document.querySelectorAll('[data-icon]')) {
   el.innerHTML = `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[el.dataset.icon]}</svg>`
 }
 
 let config = null
+let clashService
 let revision = null
 let saved = ''
 let busy = false
 let editing = null
+let settingsSource = null
+let settingsBaseline = null
+let settingsReaders = new Map()
 const editor = $('editor')
-const dirty = () => config !== null && JSON.stringify(config) !== saved
+const formState = () => JSON.stringify([...settingsForm.querySelectorAll('input, textarea, select')].map(el => el.type === 'checkbox' ? el.checked : el.value))
+const settingsPending = () => settingsBaseline !== null && settingsBaseline !== formState()
+const dirty = () => config !== null && (settingsPending() || JSON.stringify(config) !== saved)
 const listOf = section => Array.isArray(config?.[section]) ? config[section] : []
 
 let activeNotice = () => ''
@@ -69,9 +93,16 @@ function drawNotice() {
 }
 
 function updateState() {
-  $('file-state').textContent = t(busy ? (config ? 'Working…' : 'Loading…') : !config ? 'Unavailable' : dirty() ? 'Unsaved changes' : revision === null ? 'New file' : 'Saved on disk')
-  $('file-state').dataset.dirty = dirty()
-  $('save').disabled = busy || !config || (!dirty() && revision !== null)
+  const unsaved = dirty()
+  const state = t(busy ? (config ? 'Working…' : 'Loading…') : !config ? 'Unavailable' : unsaved ? 'Unsaved changes' : revision === null ? 'New file' : 'Saved on disk')
+  for (const id of ['file-state', 'settings-file-state']) {
+    $(id).textContent = state
+    $(id).dataset.dirty = unsaved
+  }
+  const pending = settingsPending()
+  for (const id of ['settings-reset', 'settings-apply']) $(id).disabled = busy || !pending
+  settingsForm.inert = busy
+  $('save').disabled = busy || !config || (!unsaved && revision !== null)
   $('open-generate').disabled = busy || !config
   $('reload').disabled = busy
   for (const button of document.querySelectorAll('[data-edit]')) button.disabled = busy || !config
@@ -132,10 +163,68 @@ function drawList(section) {
   target.replaceChildren(table)
 }
 
+const copyClashUrl = $('copy-clash-url')
+let copyReset
+
+function drawCopyState(copied) {
+  copyClashUrl.dataset.copied = copied
+  copyClashUrl.title = t(copied ? 'Clash URL copied.' : 'Copy Clash URL')
+  copyClashUrl.querySelector('[data-icon="copy"]').hidden = copied
+  copyClashUrl.querySelector('[data-icon="check"]').hidden = !copied
+  $('clash-copy-status').textContent = copied ? t('Clash URL copied.') : ''
+}
+
+copyClashUrl.addEventListener('click', async () => {
+  const link = $('clash-lan-link')
+  const url = link.getAttribute('href')
+  if (!url) return
+  clearTimeout(copyReset)
+  try {
+    await navigator.clipboard.writeText(url)
+    drawCopyState(true)
+    copyReset = setTimeout(() => drawCopyState(false), 2000)
+  } catch {
+    drawCopyState(false)
+    const range = document.createRange()
+    range.selectNodeContents(link)
+    const selection = window.getSelection()
+    selection.removeAllRanges()
+    selection.addRange(range)
+    notice('Could not copy automatically. The URL is selected so you can copy it manually.', true)
+  }
+})
+
+function drawClashStatus() {
+  const running = clashService?.running === true
+  const url = running ? clashService.lanUrl : null
+  const state = clashService === undefined ? 'Checking status…' : clashService === null ? 'Status unavailable' : running ? 'Running' : 'Not running'
+  $('clash-dot').dataset.running = running
+  $('clash-state').textContent = t(state)
+  const link = $('clash-lan-link')
+  const stillCopied = copyClashUrl.dataset.copied === 'true' && url === link.getAttribute('href')
+  if (url) link.href = url
+  else link.removeAttribute('href')
+  link.textContent = url ?? ''
+  $('clash-lan-address').hidden = !url
+  $('clash-no-lan').hidden = !running || !!url
+  drawCopyState(stillCopied)
+}
+
+async function loadClashStatus() {
+  try {
+    clashService = await api('GET', undefined, '/api/clash-status')
+  } catch {
+    clashService = null
+  }
+  drawClashStatus()
+}
+
 function render() {
+  drawClashStatus()
   drawList('vps')
   drawList('subscriptions')
   $('relay-name').textContent = typeof config?.relayGroup === 'string' ? config.relayGroup : 'Relay'
+  syncSettingsForm()
   updateState()
 }
 
@@ -143,8 +232,11 @@ async function load() {
   busy = true
   notice()
   updateState()
+  drawClashStatus()
+  void loadClashStatus()
   try {
     ({ config, revision } = await api('GET'))
+    settingsBaseline = null
     saved = JSON.stringify(config)
     if (revision === null) notice('No configuration file exists yet. Save to create conf-gen.json.')
   } catch (error) {
@@ -157,6 +249,7 @@ async function load() {
 
 async function save() {
   if (!config || busy) return
+  if (settingsPending() && !applySettings(false)) return
   const problem = validateConfig(config)
   if (problem) return notice(problem, true)
   busy = true
@@ -164,15 +257,17 @@ async function save() {
   updateState()
   try {
     const hasPrevious = revision !== null
-    const result = await api('PUT', { config, revision })
+    const normalized = normalizeHostPins(config)
+    const result = await api('PUT', { config: normalized, revision })
     revision = result.revision
+    config = normalized
     saved = JSON.stringify(config)
     notice(hasPrevious ? 'Configuration saved. The previous version is in .backups/.' : 'Configuration saved to conf-gen.json.')
   } catch (error) {
     notice(() => t('Could not save configuration: {reason}', { reason: diagnostic(error.message) }), true)
   } finally {
     busy = false
-    updateState()
+    render()
   }
 }
 
@@ -253,7 +348,7 @@ class OptionError extends Error {
 }
 
 function optionButton(text, className = '') {
-  const button = node('button', t(text))
+  const button = localNode('button', text)
   button.type = 'button'
   button.className = className
   return button
@@ -262,17 +357,17 @@ function optionButton(text, className = '') {
 function optionGroup({ title, value, hint, suggestions = {}, list = false, multiline = false, addLabel, sensitive = false, choices }) {
   const group = node('fieldset')
   group.className = 'option-group'
-  const label = t(title)
-  group.append(node('legend', label))
-  if (hint) group.append(node('small', t(hint)))
+  group.append(localNode('legend', title))
+  if (hint) group.append(localNode('small', hint))
   const rows = node('div')
   rows.className = 'option-rows'
   const entries = new Map()
-  const empty = node('p', t(list ? 'No items set.' : 'No entries set.'))
+  const empty = localNode('p', list ? 'No items set.' : 'No entries set.')
   empty.className = 'option-empty'
-  const add = optionButton(addLabel ?? (list ? '+ Add item' : '+ Add entry'), 'option-add')
+  const addText = addLabel ?? (list ? '+ Add item' : '+ Add entry')
+  const add = optionButton(addText, 'option-add')
   group.append(rows, empty, add)
-  add.setAttribute('aria-label', t('{action} to {title}', { action: add.textContent.slice(2), title: label }))
+  localText(add, () => t('{action} to {title}', { action: t(addText).slice(2), title: t(title) }), 'aria-label')
   const knownKeys = Object.keys(suggestions)
   const keyList = node('datalist')
   if (knownKeys.length) {
@@ -286,15 +381,15 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
     row.className = 'option-row'
     const key = node('input')
     key.value = name
-    key.placeholder = t('Name')
+    localText(key, 'Name', 'placeholder')
     key.autocapitalize = 'off'
     key.spellcheck = false
-    key.setAttribute('aria-label', t('{title} entry name', { title: label }))
+    localText(key, () => t('{title} entry name', { title: t(title) }), 'aria-label')
     if (fresh && keyList.id) key.setAttribute('list', keyList.id)
     const type = node('select')
-    type.setAttribute('aria-label', t('{title} value type', { title: label }))
+    localText(type, () => t('{title} value type', { title: t(title) }), 'aria-label')
     for (const [kind, kindLabel] of Object.entries(optionKinds)) {
-      const option = node('option', t(kindLabel))
+      const option = localNode('option', kindLabel)
       option.value = kind
       type.append(option)
     }
@@ -317,19 +412,23 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
       reveal = null
       if (choices) {
         const select = node('select')
-        select.setAttribute('aria-label', label)
-        const values = new Set(['', ...choices])
-        if (current) values.add(current)
-        for (const value of values) {
-          const option = node('option', value || t('Choose a hop'))
-          option.value = value
-          select.append(option)
+        localText(select, title, 'aria-label')
+        const updateChoices = selected => {
+          const values = new Set(['', ...choices()])
+          if (selected) values.add(selected)
+          select.replaceChildren(...[...values].map(value => {
+            const option = value ? node('option', value) : localNode('option', 'Choose a hop')
+            option.value = value
+            return option
+          }))
+          select.value = selected ?? ''
         }
-        select.value = current ?? ''
+        updateChoices(current)
+        select.addEventListener('focus', () => updateChoices(select.value))
         primary = select
         valueBox.append(select)
         readValue = () => {
-          if (!choices.includes(select.value)) throw new OptionError('Choose an existing VPS or DIRECT as a hop.', select)
+          if (!choices().includes(select.value)) throw new OptionError('Choose an existing VPS or DIRECT as a hop.', select)
           return select.value
         }
         return
@@ -342,7 +441,7 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
         return
       }
       if (kind === 'null') {
-        valueBox.append(node('small', t('No value (null)')))
+        valueBox.append(localNode('small', 'No value (null)'))
         readValue = () => null
         return
       }
@@ -352,13 +451,13 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
       primary = input
       input.spellcheck = false
       input.autocapitalize = 'off'
-      input.setAttribute('aria-label', t('{title} value', { title: label }))
+      localText(input, () => t('{title} value', { title: t(title) }), 'aria-label')
       if (checkbox) {
         input.type = 'checkbox'
         input.checked = current === true
         const flag = node('label')
         flag.className = 'option-flag'
-        flag.append(input, t('Enabled'))
+        flag.append(input, localNode('span', 'Enabled'))
         valueBox.append(flag)
       } else {
         if (longText) {
@@ -376,7 +475,7 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
           reveal.addEventListener('click', () => {
             const masked = input.type === 'password'
             input.type = masked ? 'text' : 'password'
-            reveal.textContent = t(masked ? 'Hide' : 'Show')
+            localText(reveal, masked ? 'Hide' : 'Show')
           })
           valueBox.append(reveal)
           maskValue()
@@ -386,7 +485,7 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
       readValue = () => {
         if (checkbox) return input.checked
         if (kind !== 'number') return input.value === presented && typeof current === 'string' ? current : input.value
-        if (!Number.isFinite(input.valueAsNumber)) throw new OptionError(t('{title}: enter a number.', { title: label }), input)
+        if (!Number.isFinite(input.valueAsNumber)) throw new OptionError(t('{title}: enter a number.', { title: t(title) }), input)
         return input.valueAsNumber
       }
     }
@@ -394,7 +493,7 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
       if (!reveal) return
       const masked = sensitive || secretKey(key.value)
       primary.type = masked ? 'password' : 'text'
-      reveal.textContent = t('Show')
+      localText(reveal, 'Show')
       reveal.hidden = !masked
     }
     key.addEventListener('change', () => {
@@ -415,6 +514,7 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
       entries.delete(row)
       row.remove()
       empty.hidden = entries.size > 0
+      group.dispatchEvent(new Event('optionchange', { bubbles: true }))
       const target = nextFocus ?? add
       target.focus()
     })
@@ -433,13 +533,16 @@ function optionGroup({ title, value, hint, suggestions = {}, list = false, multi
   } else if (isObject(value)) {
     for (const [name, item] of Object.entries(value)) addRow(name, item)
   }
-  add.addEventListener('click', () => addRow('', '', true))
+  add.addEventListener('click', () => {
+    addRow('', '', true)
+    group.dispatchEvent(new Event('optionchange', { bubbles: true }))
+  })
   const read = () => {
     if (list) return [...entries.values()].map(entry => entry.readValue())
     const properties = new Map()
     for (const { key, readValue } of entries.values()) {
-      if (!key.value.trim()) throw new OptionError(t('{title}: enter a name or remove the empty row.', { title: label }), key)
-      if (properties.has(key.value)) throw new OptionError(t('{title}: use each name only once.', { title: label }), key)
+      if (!key.value.trim()) throw new OptionError(t('{title}: enter a name or remove the empty row.', { title: t(title) }), key)
+      if (properties.has(key.value)) throw new OptionError(t('{title}: use each name only once.', { title: t(title) }), key)
       properties.set(key.value, readValue())
     }
     return Object.fromEntries(properties)
@@ -451,7 +554,7 @@ function fieldControl(definition, value, prefix = 'edit') {
   const [key, title, type, hint, placeholder] = definition
   const wrapper = node('div')
   wrapper.className = 'field'
-  const label = node('label', t(title))
+  const label = localNode('label', title)
   label.htmlFor = `${prefix}-${key}`
   const control = node(type === 'object' ? 'textarea' : 'input')
   control.id = label.htmlFor
@@ -464,10 +567,10 @@ function fieldControl(definition, value, prefix = 'edit') {
   control.autocapitalize = 'off'
   control.value = value === undefined ? '' : type === 'object' ? pretty(value) : String(value)
   control.required = hint === 'Required'
-  if (placeholder) control.placeholder = t(placeholder)
+  if (placeholder) localText(control, placeholder, 'placeholder')
   wrapper.append(label, control)
   if (hint) {
-    const note = node('small', t(hint))
+    const note = localNode('small', hint)
     note.id = `${control.id}-hint`
     control.setAttribute('aria-describedby', note.id)
     wrapper.append(note)
@@ -481,7 +584,7 @@ function flagControl(label, checked) {
   const input = node('input')
   input.type = 'checkbox'
   input.checked = checked
-  wrapper.append(input, t(label))
+  wrapper.append(input, localNode('span', label))
   return { wrapper, input }
 }
 
@@ -493,7 +596,7 @@ function configuredSection(title, label, value) {
   body.className = 'settings-fields'
   body.hidden = !input.checked
   input.addEventListener('change', () => { body.hidden = !input.checked })
-  group.append(node('legend', t(title)), wrapper, body)
+  group.append(localNode('legend', title), wrapper, body)
   return { group, body, enabled: input }
 }
 
@@ -522,7 +625,7 @@ function homeExitControl(value) {
   const readVia = formFields(body, [['name', 'Hop group name', 'text', 'Required', 'Via Home']], value?.via)
   const hops = optionGroup({
     title: 'Hops', list: true, addLabel: '+ Add hop', value: Array.isArray(value?.via?.hops) ? value.via.hops : [],
-    choices: ['DIRECT', ...listOf('vps').map(entry => entry?.name).filter(name => typeof name === 'string' && name)],
+    choices: () => ['DIRECT', ...listOf('vps').map(entry => entry?.name).filter(name => typeof name === 'string' && name)],
     hint: 'Choose VPS nodes as hops, or DIRECT if the client can already reach the home exit.',
   })
   const nodeGroup = node('fieldset')
@@ -531,22 +634,23 @@ function homeExitControl(value) {
   nodeRows.className = 'settings-fields'
   const addNode = optionButton('+ Add home node', 'option-add')
   const nodes = new Map()
-  nodeGroup.append(node('legend', t('Home nodes')), nodeRows, addNode)
+  nodeGroup.append(localNode('legend', 'Home nodes'), nodeRows, addNode)
   function addHomeNode(value, fresh = false) {
     const entry = node('details')
     entry.open = fresh
-    const summary = node('summary', value?.name || t('New home node'))
+    const summary = node('summary')
     const controls = node('div')
     controls.className = 'settings-fields'
     const readBasics = formFields(controls, fields.vps.basic, value)
     const name = controls.querySelector('input')
+    localText(summary, () => name.value || t('New home node'))
     name.addEventListener('input', () => { summary.textContent = name.value || t('New home node') })
     const engines = Array.isArray(value?.engines) ? value.engines : ['surge', 'clash']
     const clientGroup = node('fieldset')
     clientGroup.className = 'option-group'
     const surge = flagControl('Surge', engines.includes('surge'))
     const clash = flagControl('Clash', engines.includes('clash'))
-    clientGroup.append(node('legend', t('Include in')), surge.wrapper, clash.wrapper)
+    clientGroup.append(localNode('legend', 'Include in'), surge.wrapper, clash.wrapper)
     controls.append(clientGroup)
     const parameters = fields.vps.advanced.map(([key, title, , hint, suggestions]) => {
       const editor = optionGroup({ title, hint, suggestions, value: value?.[key], addLabel: '+ Add parameter' })
@@ -557,6 +661,7 @@ function homeExitControl(value) {
     remove.addEventListener('click', () => {
       nodes.delete(entry)
       entry.remove()
+      nodeGroup.dispatchEvent(new Event('optionchange', { bubbles: true }))
       addNode.focus()
     })
     controls.append(remove)
@@ -576,7 +681,10 @@ function homeExitControl(value) {
       return result
     })
     nodeRows.append(entry)
-    if (fresh) name.focus()
+    if (fresh) {
+      name.focus()
+      nodeGroup.dispatchEvent(new Event('optionchange', { bubbles: true }))
+    }
   }
   if (Array.isArray(value?.nodes)) for (const entry of value.nodes) addHomeNode(entry)
   addNode.addEventListener('click', () => addHomeNode(undefined, true))
@@ -613,27 +721,32 @@ function homeExitControl(value) {
   } }
 }
 
+function appendField(target, field, original, objectReaders, section, prefix = 'edit') {
+  const [key, title, type, hint, suggestions] = field
+  const value = original?.[key]
+  if (type !== 'object') return target.append(fieldControl(field, value, prefix))
+  const addLabel = section === 'vps' ? '+ Add parameter' : key === 'vars' ? '+ Add variable' : undefined
+  const { group, read } = key === 'macminitw'
+    ? homeExitControl(value)
+    : optionGroup({ title, hint, suggestions, value, multiline: key === 'vars', addLabel })
+  objectReaders.set(key, read)
+  target.append(group)
+}
+
 function openEditor(button) {
   const { edit: section, index: idx } = button.dataset
   const index = idx === undefined ? null : Number(idx)
-  const isList = section === 'vps' || section === 'subscriptions'
+  const isList = section !== 'json'
+  if (!isList && settingsPending()) {
+    location.hash = 'settings'
+    return notice('Apply or reset your settings edits before editing the full JSON.', true)
+  }
   if (isList && Object.hasOwn(config, section) && !Array.isArray(config[section])) {
     return notice('Correct this section in Advanced JSON before adding an entry.', true)
   }
   const original = isList ? listOf(section)[index] : config
   const objectReaders = new Map()
   editing = { section, index, original, button, objectReaders }
-  const appendField = (target, field) => {
-    const [key, title, type, hint, suggestions] = field
-    const value = original?.[key]
-    if (type !== 'object') return target.append(fieldControl(field, value))
-    const addLabel = section === 'vps' ? '+ Add parameter' : key === 'vars' ? '+ Add variable' : undefined
-    const { group, read } = key === 'macminitw'
-      ? homeExitControl(value)
-      : optionGroup({ title, hint, suggestions, value, multiline: key === 'vars', addLabel })
-    objectReaders.set(key, read)
-    target.append(group)
-  }
   const title = $('editor-title')
   const description = $('editor-description')
   const container = $('editor-fields')
@@ -649,15 +762,15 @@ function openEditor(button) {
     $('edit-json').className = 'raw-json'
   } else {
     const schema = fields[section]
-    title.textContent = t(isList ? `${index === null ? 'Add' : 'Edit'} ${schema.single}` : schema.label)
+    title.textContent = t(`${index === null ? 'Add' : 'Edit'} ${schema.single}`)
     description.textContent = t('Apply edits to your draft, then save the configuration to write them to disk.')
-    for (const field of schema.basic) appendField(container, field)
+    for (const field of schema.basic) appendField(container, field, original, objectReaders, section)
     if (schema.advanced) {
       const details = node('details')
       details.append(node('summary', t('Advanced options')))
       const extras = node('div')
       extras.className = 'advanced-fields'
-      for (const field of schema.advanced) appendField(extras, field)
+      for (const field of schema.advanced) appendField(extras, field, original, objectReaders, section)
       details.append(extras)
       container.append(details)
     }
@@ -665,8 +778,7 @@ function openEditor(button) {
   editor.showModal()
 }
 
-function editorError(message, control) {
-  const error = $('editor-error')
+function showFieldError(error, message, control) {
   error.textContent = diagnostic(message)
   error.hidden = false
   if (control) {
@@ -674,6 +786,10 @@ function editorError(message, control) {
     control.setAttribute('aria-invalid', 'true')
     control.focus()
   }
+}
+
+function editorError(message, control) {
+  return showFieldError($('editor-error'), message, control)
 }
 
 function stage(next, message) {
@@ -696,19 +812,27 @@ $('editor-form').addEventListener('submit', event => {
     return stage(next, 'JSON applied to the draft.')
   }
   const schema = fields[section]
+  let result
+  try { result = readFields([...schema.basic, ...(schema.advanced ?? [])], original, objectReaders, 'edit') } catch (error) {
+    if (!(error instanceof OptionError)) throw error
+    return editorError(error.message, error.control)
+  }
+  const entries = [...listOf(section)]
+  if (index === null) entries.push(result)
+  else entries[index] = result
+  stage({ ...config, [section]: entries }, 'Entry applied to the draft.')
+})
+
+function readFields(definitions, original, objectReaders, prefix) {
   const result = isObject(original) ? { ...original } : {}
-  for (const [key, label, type, hint] of [...schema.basic, ...(schema.advanced ?? [])]) {
+  for (const [key, label, type, hint] of definitions) {
     if (type === 'object') {
-      let value
-      try { value = objectReaders.get(key)() } catch (error) {
-        if (!(error instanceof OptionError)) throw error
-        return editorError(error.message, error.control)
-      }
+      const value = objectReaders.get(key)()
       if (value && (Object.keys(value).length || (isObject(result[key]) && !Object.keys(result[key]).length))) result[key] = value
       else delete result[key]
       continue
     }
-    const control = $(`edit-${key}`)
+    const control = $(`${prefix}-${key}`)
     const raw = control.value
     if (hint !== 'Required' && !raw.trim() && !(type === 'suffix' && (raw || Object.hasOwn(result, key)))) {
       if (result[key] === '' && (type === 'text' || type === 'regex')) continue
@@ -718,17 +842,119 @@ $('editor-form').addEventListener('submit', event => {
     let value = raw
     if (type === 'port' || type === 'positive') value = /^\d+$/.test(raw.trim()) ? Number(raw) : NaN
     const problem = fieldError(value, type)
-    if (problem) return editorError(t(`{field} ${problem}`, { field: t(label) }), control)
-    if (key === 'surgeFilter' && value.includes(',')) return editorError('Surge filter override cannot contain a comma.', control)
-    if (key === 'clashFilter' && value.includes('`')) return editorError('Clash filter override cannot contain a backtick.', control)
+    if (problem) throw new OptionError(t(`{field} ${problem}`, { field: t(label) }), control)
+    if (key === 'surgeFilter' && value.includes(',')) throw new OptionError('Surge filter override cannot contain a comma.', control)
+    if (key === 'clashFilter' && value.includes('`')) throw new OptionError('Clash filter override cannot contain a backtick.', control)
     result[key] = value
   }
-  if (section === 'settings') return stage(result, 'Profile settings applied to the draft.')
-  const entries = [...listOf(section)]
-  if (index === null) entries.push(result)
-  else entries[index] = result
-  stage({ ...config, [section]: entries }, 'Entry applied to the draft.')
+  return result
+}
+
+function syncSettingsForm() {
+  $('settings-loading').hidden = !!config || !busy
+  $('settings-unavailable').hidden = !!config || busy
+  settingsForm.hidden = !config
+  if (!config || $('settings-view').hidden || (settingsBaseline !== null && (settingsSource === config || settingsPending()))) return
+  resetSettingsForm()
+}
+
+function resetSettingsForm() {
+  const general = $('settings-general')
+  const groups = $('settings-groups')
+  general.replaceChildren()
+  groups.replaceChildren()
+  settingsReaders = new Map()
+  const hostField = $('settings-host-pins')
+  const savedPins = readHostPins(config.vars)
+  hostField.value = savedPins.text
+  hostField.oninput = () => showHostPinsError(readHostPins({ HOST_PINS: hostField.value }).error)
+  showHostPinsError(savedPins.error)
+  const otherVars = Object.fromEntries(Object.entries(config.vars ?? {}).filter(([key]) => !hostPinKeys.includes(key)))
+  const displayedConfig = { ...config, vars: otherVars }
+  for (const field of fields.settings.basic) {
+    const target = field[2] === 'object' ? node('div') : general
+    if (target !== general) {
+      target.className = 'settings-panel'
+      groups.append(target)
+    }
+    appendField(target, field, displayedConfig, settingsReaders, 'settings', 'settings')
+  }
+  const readOtherVars = settingsReaders.get('vars')
+  settingsReaders.set('vars', () => {
+    const vars = readOtherVars()
+    if (hostPinKeys.some(key => Object.hasOwn(vars, key))) {
+      throw new OptionError('Edit host pins in the shared Host pins field.', hostField)
+    }
+    const pins = hostField.value === savedPins.text ? savedPins : readHostPins({ HOST_PINS: hostField.value })
+    if (pins.error) throw new OptionError(pins.error, hostField)
+    if (pins.present || pins.text) vars.HOST_PINS = pins.text
+    return vars
+  })
+  settingsSource = config
+  settingsBaseline = formState()
+  $('settings-error').hidden = true
+}
+
+function showHostPinsError(message) {
+  const error = $('host-pins-error')
+  localText(error, () => diagnostic(message))
+  error.hidden = !message
+  if (message) $('settings-host-pins').setAttribute('aria-invalid', 'true')
+  else $('settings-host-pins').removeAttribute('aria-invalid')
+}
+
+function applySettings(announce = true) {
+  const errorEl = $('settings-error')
+  errorEl.hidden = true
+  for (const control of settingsForm.querySelectorAll('[aria-invalid]')) control.removeAttribute('aria-invalid')
+  try {
+    config = readFields(fields.settings.basic, config, settingsReaders, 'settings')
+  } catch (error) {
+    if (!(error instanceof OptionError)) throw error
+    if ($('settings-view').hidden) {
+      location.hash = 'settings'
+      showPage(true)
+    }
+    if (!announce) notice(error.message, true)
+    showFieldError(errorEl, error.message, error.control)
+    return false
+  }
+  settingsSource = config
+  settingsBaseline = formState()
+  render()
+  if (announce) notice('Profile settings applied to the draft.')
+  return true
+}
+
+for (const event of ['input', 'change', 'optionchange']) settingsForm.addEventListener(event, updateState)
+settingsForm.addEventListener('submit', event => {
+  event.preventDefault()
+  if (!busy && settingsPending()) applySettings()
 })
+$('settings-reset').addEventListener('click', () => {
+  resetSettingsForm()
+  updateState()
+  $('settings-title').focus()
+})
+
+function showPage(navigate = false) {
+  const settings = ['#settings', '#settings-title'].includes(location.hash)
+  const wasSettings = !$('settings-view').hidden
+  $('settings-view').hidden = !settings
+  $('overview-view').hidden = settings
+  document.querySelector('.skip').href = settings ? '#settings-title' : '#main'
+  if (settings) $('settings-nav').setAttribute('aria-current', 'page')
+  else $('settings-nav').removeAttribute('aria-current')
+  syncSettingsForm()
+  updateState()
+  if (!navigate) return
+  if (settings && !wasSettings) {
+    window.scrollTo(0, 0)
+    $('settings-title').focus({ preventScroll: true })
+  } else if (!settings && wasSettings) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView()
+  }
+}
 
 $('remove').addEventListener('click', () => {
   const { section, index } = editing
@@ -771,5 +997,7 @@ languageMenu.addEventListener('change', () => {
   render()
   drawNotice()
 })
+window.addEventListener('hashchange', () => showPage(true))
 applyLanguage()
 load()
+showPage()

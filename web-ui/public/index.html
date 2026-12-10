@@ -18,7 +18,7 @@
       <nav aria-label="Sections" data-i18n-label>
         <a href="#vps" class="nav-item"><span data-icon="server"></span><span data-i18n>VPS nodes</span></a>
         <a href="#subscriptions" class="nav-item"><span data-icon="feed"></span><span data-i18n>Subscriptions</span></a>
-        <button class="nav-item" data-edit="settings" type="button" disabled><span data-icon="settings"></span><span data-i18n>Profile settings</span></button>
+        <a id="settings-nav" class="nav-item" href="#settings"><span data-icon="settings"></span><span data-i18n>Profile settings</span></a>
         <button class="nav-item" data-edit="json" type="button" disabled><span data-icon="code"></span><span data-i18n>Advanced JSON</span></button>
       </nav>
       <div class="sidebar-footer">
@@ -36,7 +36,21 @@
     <main id="main" tabindex="-1">
       <header class="workbar">
         <div class="workbar-inner">
-          <div class="file"><span data-icon="file"></span><code>conf-gen.json</code><span id="file-state" class="file-state">Loading</span></div>
+          <div class="clash-service">
+            <div class="clash-status" role="status">
+              <span id="clash-dot" class="clash-dot" aria-hidden="true"></span>
+              <strong data-i18n>Clash server</strong>
+              <span id="clash-state">Checking status…</span>
+            </div>
+            <div id="clash-lan-address" hidden>
+              <a id="clash-lan-link" target="_blank" rel="noopener noreferrer"></a>
+              <button id="copy-clash-url" class="plain icon-only" type="button" aria-label="Copy Clash URL" data-i18n-label>
+                <span data-icon="copy"></span><span data-icon="check" hidden></span>
+              </button>
+              <span id="clash-copy-status" class="visually-hidden" role="status"></span>
+            </div>
+            <span id="clash-no-lan" data-i18n hidden>No LAN address</span>
+          </div>
           <div class="actions">
             <button id="reload" type="button" disabled><span data-icon="refresh"></span><span data-i18n>Reload</span></button>
             <button id="open-generate" type="button" disabled><span data-icon="generate"></span><span data-i18n>Generate profiles</span></button>
@@ -45,9 +59,9 @@
         </div>
         <div id="notice" class="notice" role="status" hidden></div>
       </header>
-      <div class="content">
+      <div class="content" id="overview-view">
         <header class="intro">
-          <h1 data-i18n>Profile configuration</h1>
+          <div class="intro-heading"><h1 data-i18n>Profile configuration</h1><span id="file-state" class="file-state">Loading</span></div>
           <p data-i18n>Manage the VPS nodes and subscription feeds used to generate your Surge and Clash profiles.</p>
         </header>
         <div class="route" aria-label="Configuration flow" data-i18n-label>
@@ -73,6 +87,39 @@
         </section>
         <footer class="next-step"><span data-icon="file"></span><p data-i18n>Before replacing an existing configuration, the editor saves a copy in .backups/.</p></footer>
       </div>
+      <section id="settings-view" class="content" aria-labelledby="settings-title" hidden>
+        <header class="intro">
+          <div class="intro-heading"><h1 id="settings-title" tabindex="-1" data-i18n>Profile settings</h1><span id="settings-file-state" class="file-state"></span></div>
+          <p data-i18n>Set profile defaults, shared host pins, template variables, and your home exit.</p>
+        </header>
+        <p id="settings-loading" data-i18n>Loading…</p>
+        <p id="settings-unavailable" data-i18n hidden>Configuration could not be loaded.</p>
+        <form id="settings-form" class="profile-form" novalidate autocomplete="off" hidden>
+          <div class="settings-panel">
+            <fieldset class="option-group">
+              <legend data-i18n>General</legend>
+              <div id="settings-general" class="settings-grid"></div>
+            </fieldset>
+          </div>
+          <div class="settings-panel" aria-labelledby="host-pins-label">
+            <div class="field">
+              <label id="host-pins-label" class="settings-panel-title" for="settings-host-pins" data-i18n>Host pins</label>
+              <p id="host-pins-hint" data-i18n>Use one hostname = address line per pin. The same list is used by Surge iOS and Clash.</p>
+              <textarea id="settings-host-pins" rows="6" aria-describedby="host-pins-hint host-pins-error" spellcheck="false" autocapitalize="off" placeholder="local.example.net = 192.0.2.1"></textarea>
+              <p id="host-pins-error" class="settings-error" role="alert" hidden></p>
+            </div>
+          </div>
+          <div id="settings-groups" class="settings-groups"></div>
+          <p id="settings-error" class="settings-error" role="alert" hidden></p>
+          <footer class="settings-actions">
+            <p data-i18n>Apply settings to your draft, or save the configuration to write your changes to disk.</p>
+            <div class="actions">
+              <button id="settings-reset" type="button" data-i18n disabled>Reset form</button>
+              <button id="settings-apply" class="primary" type="submit" data-i18n disabled>Apply changes</button>
+            </div>
+          </footer>
+        </form>
+      </section>
     </main>
   </div>
   <dialog id="editor" aria-labelledby="editor-title">

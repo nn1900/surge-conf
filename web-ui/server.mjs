@@ -1,10 +1,13 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
+import { once } from 'node:events'
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { normalizeHostPins } from '../lib/host-pins.mjs'
+import { clashHost, clashPort, clashUrls, createClashServer } from '../scripts/serve-clash.mjs'
 import { isObject, validateConfig } from './public/config.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -16,6 +19,7 @@ const files = new Map([
   ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
   ['/config.mjs', ['config.mjs', 'text/javascript; charset=utf-8']],
   ['/i18n.mjs', ['i18n.mjs', 'text/javascript; charset=utf-8']],
+  ['/lib/host-pins.mjs', [join(root, 'lib', 'host-pins.mjs'), 'text/javascript; charset=utf-8']],
 ])
 const revisionOf = contents => createHash('sha256').update(contents).digest('hex')
 const exec = promisify(execFile)
@@ -108,7 +112,7 @@ async function generateProfiles(configPath, config, profiles, sync) {
   return { profiles, synced: sync }
 }
 
-export function createConfigServer({ configPath = join(root, 'conf-gen.json') } = {}) {
+export function createConfigServer({ configPath = join(root, 'conf-gen.json'), clashStatus = () => ({ running: false, lanUrl: null }) } = {}) {
   let generating = false
   return createServer({ requestTimeout: 15_000 }, async (req, res) => {
     const send = (status, type, body) => {
@@ -128,8 +132,13 @@ export function createConfigServer({ configPath = join(root, 'conf-gen.json') } 
       if (req.headers.host !== host || (req.headers.origin && req.headers.origin !== `http://${host}`)) {
         throw new RequestError(403, 'Open the editor from its local address.')
       }
-      if ((req.url === '/api/config' || req.url === '/api/generate') && req.headers['x-surge-config'] !== '1') {
+      if (['/api/config', '/api/generate', '/api/clash-status'].includes(req.url) && req.headers['x-surge-config'] !== '1') {
         throw new RequestError(403, 'Open the configuration editor to use this action.')
+      }
+      if (req.url === '/api/clash-status') {
+        if (req.method === 'GET') return json(200, clashStatus())
+        res.setHeader('Allow', 'GET')
+        throw new RequestError(405, 'Method not allowed.')
       }
       if (req.url === '/api/config') {
         if (req.method === 'GET') {
@@ -151,7 +160,7 @@ export function createConfigServer({ configPath = join(root, 'conf-gen.json') } 
           if (body.revision !== (current === null ? null : revisionOf(current))) {
             throw new RequestError(409, 'The file changed on disk. Keep a copy of your edits, then reload before saving again.')
           }
-          const text = `${JSON.stringify(body.config, null, 2)}\n`
+          const text = `${JSON.stringify(normalizeHostPins(body.config), null, 2)}\n`
           if (Buffer.byteLength(text) > limit) throw new RequestError(413, 'The formatted configuration exceeds 1 MB.')
           if (current !== null) backupConfig(configPath, current)
           const latest = readCurrent(configPath)
@@ -193,7 +202,7 @@ export function createConfigServer({ configPath = join(root, 'conf-gen.json') } 
       }
       if (req.method === 'GET' && files.has(req.url)) {
         const [name, type] = files.get(req.url)
-        return send(200, type, readFileSync(join(here, 'public', name)))
+        return send(200, type, readFileSync(resolve(here, 'public', name)))
       }
       throw new RequestError(404, 'Not found.')
     } catch (error) {
@@ -202,9 +211,40 @@ export function createConfigServer({ configPath = join(root, 'conf-gen.json') } 
   })
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const port = Number(process.env.PORT ?? '4173')
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT must be an integer from 0 to 65535.')
-  const server = createConfigServer()
-  server.listen(port, '127.0.0.1', () => console.log(`Configuration editor: http://127.0.0.1:${server.address().port}`))
+export async function startWebUI({ editorPort = 4173, profilePort = clashPort, profileHost = clashHost, configPath } = {}) {
+  for (const [name, port] of [['PORT', editorPort], ['CLASH_PORT', profilePort]]) {
+    if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error(`${name} must be an integer from 0 to 65535.`)
+  }
+  const clash = createClashServer({ configPath })
+  const editor = createConfigServer({ configPath, clashStatus: () => {
+    const address = clash.address()
+    if (!clash.listening || !address) return { running: false, lanUrl: null }
+    return { running: true, lanUrl: clashUrls(address.address, address.port, { lanOnly: true })[0] ?? null }
+  } })
+  await once(editor.listen(editorPort, '127.0.0.1'), 'listening')
+  try {
+    await once(clash.listen(profilePort, profileHost), 'listening')
+  } catch (error) {
+    editor.close()
+    const hint = error.code === 'EADDRINUSE' ? ' Stop the standalone Clash server or set CLASH_PORT to a free port.' : ''
+    throw new Error(`Could not start the Clash profile server: ${error.message}.${hint}`, { cause: error })
+  }
+  return { editor, clash }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const profileHost = process.env.CLASH_HOST ?? clashHost
+  try {
+    const { editor, clash } = await startWebUI({
+      editorPort: Number(process.env.PORT ?? 4173),
+      profilePort: Number(process.env.CLASH_PORT ?? clashPort),
+      profileHost,
+    })
+    console.log(`Configuration editor: http://127.0.0.1:${editor.address().port}`)
+    console.log('Clash profile (trusted local networks only):')
+    for (const url of clashUrls(profileHost, clash.address().port)) console.log(`  ${url}`)
+  } catch (error) {
+    console.error(error.message)
+    process.exitCode = 1
+  }
 }

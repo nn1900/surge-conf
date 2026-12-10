@@ -42,8 +42,9 @@ pnpm sync             # yarn sync              | npm run sync
 Run `npm run web-ui`, then open <http://127.0.0.1:4173>. Edit your VPS
 nodes, subscription feeds, and profile settings, then select **Save configuration**
 to update the gitignored `conf-gen.json`. Use **Advanced options** to edit proxy
-parameters and engine overrides, or **Profile settings** to edit template variables
-and the home exit. **Advanced JSON** remains available for direct file editing. If you're starting a new file, see the `vars` section of
+parameters and engine overrides, or open **Profile settings** to edit shared host
+pins, template variables, and the home exit. **Advanced JSON** remains available
+for direct file editing. If you're starting a new file, see the `vars` section of
 `conf-gen.example.json` for the template variables to set in **Profile settings**.
 Each overwrite saves the previous file to `.backups/` first. Backups are
 private and gitignored; they contain the same credentials as `conf-gen.json`.
@@ -57,7 +58,22 @@ After saving, select **Generate profiles** and choose Surge Mac, Surge iOS,
 and/or Clash. **Sync to iCloud** is off by default. When selected, it publishes
 only the selected Surge profiles plus their shared configuration and rules to
 Surge’s iCloud Drive folder. An unselected Surge profile already in iCloud is
-kept; Clash always stays local. The editor doesn’t deploy to servers.
+kept; Clash is not synced to iCloud. The editor doesn’t deploy to servers.
+
+### Import Clash over the LAN
+
+`npm run web-ui` also starts the read-only Clash profile server on port `8890`.
+On another device, import `http://<this-computer-LAN-IP>:8890/Clash.yaml` using
+the address in the editor header or one of the URLs printed at startup.
+Generate the Clash profile first; the server picks up regenerated files without
+restarting. The editor and its API stay on `127.0.0.1:4173`.
+
+The Clash URL serves credentials over unencrypted HTTP. Use it only on a
+trusted network; do not port-forward it. The listener defaults to all IPv4
+interfaces, with access limited to local/private addresses. Set `CLASH_HOST`
+to bind to a specific interface address or `CLASH_PORT` to change the port.
+If you already run `npm run serve:clash` separately, stop it before starting
+the editor on the same Clash port.
 
 ## Commands
 
@@ -156,7 +172,7 @@ exit node only carries Internet traffic, so both work at once.
 
 Tailnet names are not in public DNS, and on the iPhone neither
 `autoAddMagicDnsRule` nor a public resolver in `[Host]` got Safari an answer.
-What works: pin each name the iPhone needs in `vars.IOS_HOST_PINS`
+What works: pin each name the iPhone needs in `vars.HOST_PINS`
 (`"<name> = <100.x>"`, rendered into `[Host]`; it holds addresses, so it lives
 in `conf-gen.json`, not a template). `exitNode` also takes a value per platform
 (`{ "ios": "none" }`): with the exit node offline, the policy stopped reaching
@@ -167,11 +183,14 @@ chosen per device: keep `Direct` on a Mac running the Tailscale app, and pick
 `Tailnet` on the iPhone, where the system has no route to `100.x` and DIRECT
 silently goes nowhere.
 
-The Clash profile has the same pins for an Android phone in
-`vars.CLASH_HOST_PINS` (`"<name> = <ip>"` lines, e.g. a local dev host on the
-LAN). Each name becomes a `hosts:` entry (`dns.use-hosts` answers from it), is
-kept out of fake-ip so apps see the real address, and is routed ahead of every
-other rule: `DIRECT` for a LAN address, `Tailnet Peers` for a tailnet address.
+Clash uses the same `vars.HOST_PINS` list (`"<name> = <ip>"` lines). Each name
+becomes a `hosts:` entry, stays out of fake-ip, and is routed ahead of other
+rules: `DIRECT` for a LAN address, `Tailnet Peers` for a tailnet address when
+Tailscale is configured. Surge macOS still uses `/etc/hosts`.
+
+If `vars.HOST_PINS` is absent, the generator combines legacy `IOS_HOST_PINS`
+and `CLASH_HOST_PINS`, keeping unique entries and reporting conflicting addresses
+for the same hostname. The web editor saves the combined list as `vars.HOST_PINS`.
 
 Interactive sign-in is stored per device and starts from Surge's policy
 editor, which can't open `Tailnet` because it comes from `Shared.ini`. Give the

@@ -1,3 +1,5 @@
+import { readHostPins } from '../../lib/host-pins.mjs'
+
 export const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
 export const fields = {
@@ -40,7 +42,7 @@ export const fields = {
       ['relayGroup', 'Relay group name', 'text', 'Policy group used to reach your VPS nodes.', 'Relay'],
       ['outDir', 'Output directory', 'text', 'Path where the generator writes profiles.', '.conf'],
       ['rawSuffix', 'Unfiltered group suffix', 'suffix', 'Appended to unfiltered subscription groups.', ' All'],
-      ['vars', 'Template variables', 'object', 'Use one hostname = address line per host pin. Credential values are masked.', { IOS_HOST_PINS: 'text', CLASH_HOST_PINS: 'text', SURGE_API_KEY: 'text', CLASH_SECRET: 'text' }],
+      ['vars', 'Template variables', 'object', 'Credential values are masked.', { SURGE_API_KEY: 'text', CLASH_SECRET: 'text' }],
       ['macminitw', 'Home exit', 'object', 'Optional home exit, via hop group and Tailscale settings.'],
     ],
   },
@@ -97,6 +99,8 @@ export function validateConfig(config) {
   }
   const settingsError = checkFields(config, fields.settings.basic, 'Configuration')
   if (settingsError) return settingsError
+  const pinsError = readHostPins(config.vars).error
+  if (pinsError) return pinsError
   const home = config.macminitw
   if (!home) return ''
   const viaError = checkFields(home.via, [['name', '', 'text', 'Required']], 'Home exit via group')

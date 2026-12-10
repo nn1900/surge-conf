@@ -155,10 +155,9 @@
     }
   ],
 
-  "$comment_vars": "Plain {{TOKEN}} substitutions available to every template.",
+  "$comment_vars": "Plain {{TOKEN}} substitutions. HOST_PINS is shared by Surge iOS and Clash: one hostname = address per line.",
   "vars": {
-    "IOS_HOST_PINS": "local.domain.dev = 192.168.0.10",
-    "CLASH_HOST_PINS": "local.domain.dev = 192.168.0.10",
+    "HOST_PINS": "local.domain.dev = 192.168.0.10",
     "SURGE_API_KEY": "YOUR_SURGE_API_KEY",
     "CLASH_SECRET": "YOUR_CLASH_CONTROLLER_SECRET"
   },

@@ -39,6 +39,7 @@
 import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, symlinkSync, lstatSync, unlinkSync, cpSync } from 'node:fs'
 import { dirname, join, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { readHostPins } from '../lib/host-pins.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -494,45 +495,33 @@ const localHosts = (() => {
   return [...seen].map(([host, ip]) => ({ host, ip }))
 })()
 
+const hostPins = readHostPins(cfg.vars)
+if (hostPins.error) fail(hostPins.error)
+const surgeHostPins = hostPins.entries.map(([host, address]) => `${host} = ${address}`).join('\n')
+
 const computed = {
   // [Host] pins each name to its /etc/hosts address; [Rule] sends it DIRECT
   // ahead of every other rule.
   'localHosts.surgeHost': localHosts.map((x) => `${x.host} = ${x.ip}`).join('\n'),
   'localHosts.surgeRules': localHosts.map((x) => `DOMAIN,${x.host},DIRECT`).join('\n'),
-  // vars.IOS_HOST_PINS ("<name> = <ip>" lines, rendered into the iOS [Host]):
-  // each pinned name goes DIRECT ahead of every other rule, as /etc/hosts names
-  // do on macOS. Without it the name falls through to FINAL and a remote proxy
-  // tries to reach a LAN or tailnet address it cannot see.
-  // A tailnet address (100.64.0.0/10) goes to Tailnet Peers instead: DIRECT
-  // cannot reach it on the iPhone.
-  'iosHostPins.surgeRules': String(cfg.vars?.IOS_HOST_PINS ?? '').split('\n')
-    .map((l) => l.split('=').map((x) => x.trim())).filter(([host, ip]) => host && ip)
-    .map(([host, ip]) => {
-      const [a, b] = ip.split('.').map(Number)
-      const isTailnet = a === 100 && b >= 64 && b <= 127
-      return `DOMAIN,${host},${isTailnet ? 'Tailnet Peers' : 'DIRECT'}`
-    }).join('\n'),
-  // vars.CLASH_HOST_PINS ("<name> = <ip>" lines), the Clash twin of
-  // IOS_HOST_PINS for an Android phone: a top-level hosts: block mihomo's DNS
-  // answers from, the names kept out of fake-ip (so apps get the real
-  // address), and a rule for each ahead of every other rule. A LAN address
-  // goes DIRECT. A tailnet address goes to Tailnet Peers, since a remote
-  // proxy cannot reach 100.x and Android has no Tailscale app beside mihomo.
-  ...(() => {
-    const pins = String(cfg.vars?.CLASH_HOST_PINS ?? '').split('\n')
-      .map((l) => l.split('=').map((x) => x.trim())).filter(([host, ip]) => host && ip)
-    return {
-      'clashHostPins.hosts': pins.length
-        ? ['hosts:', ...pins.map(([host, ip]) => `  ${JSON.stringify(host)}: ${ip}`)].join('\n')
-        : 'hosts: {}',
-      'clashHostPins.fakeIpFilter': pins.map(([host]) => `    - ${JSON.stringify(host)}`).join('\n'),
-      'clashHostPins.rules': pins.map(([host, ip]) => {
-        const [a, b] = ip.split('.').map(Number)
-        const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
-        return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
-      }).join('\n'),
-    }
-  })(),
+  // The iOS [Host] block and Clash hosts share the same mappings. Keep the
+  // engine-specific routing: iOS sends tailnet pins to Tailnet Peers.
+  'iosHostPins.surgeRules': hostPins.entries.map(([host, ip]) => {
+    const [a, b] = ip.split('.').map(Number)
+    const isTailnet = a === 100 && b >= 64 && b <= 127
+    return `DOMAIN,${host},${isTailnet ? 'Tailnet Peers' : 'DIRECT'}`
+  }).join('\n'),
+  // Clash also excludes shared host pins from fake-ip and routes tailnet pins
+  // through Tailnet Peers when a Tailscale policy is configured.
+  'clashHostPins.hosts': hostPins.entries.length
+    ? ['hosts:', ...hostPins.entries.map(([host, ip]) => `  ${JSON.stringify(host)}: ${JSON.stringify(ip)}`)].join('\n')
+    : 'hosts: {}',
+  'clashHostPins.fakeIpFilter': hostPins.entries.map(([host]) => `    - ${JSON.stringify(host)}`).join('\n'),
+  'clashHostPins.rules': hostPins.entries.map(([host, ip]) => {
+    const [a, b] = ip.split('.').map(Number)
+    const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
+    return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
+  }).join('\n'),
   'vps.names': list(vps.map((v) => q(v.name))),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
@@ -569,6 +558,9 @@ const computed = {
   'macminitw.clashMember': mm?.clashMember ?? '',
   'macminitw.clashMemberLead': mm?.clashMemberLead ?? '',
   ...Object.fromEntries(Object.entries(cfg.vars ?? {}).map(([k, v]) => [k, String(v)])),
+  HOST_PINS: surgeHostPins,
+  IOS_HOST_PINS: surgeHostPins,
+  CLASH_HOST_PINS: surgeHostPins,
 }
 
 const lists = {

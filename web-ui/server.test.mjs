@@ -4,7 +4,8 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { createConfigServer } from './server.mjs'
+import { clashUrls, isLocalAddress } from '../scripts/serve-clash.mjs'
+import { createConfigServer, startWebUI } from './server.mjs'
 import { detectLocale, localizeDiagnostic, translate } from './public/i18n.mjs'
 
 test('detects supported browser locales in preference order', () => {
@@ -24,6 +25,62 @@ test('translates labels and diagnostics without changing configuration data', ()
   assert.equal(translate('zh-Hant', 'CLASH_HOST_PINS'), 'CLASH_HOST_PINS')
   assert.equal(localizeDiagnostic('zh-Hant', 'vps[0].port must be an integer from 1 to 65535.'), 'vps[0].port 必須是 1 到 65535 之間的整數。')
   assert.match(localizeDiagnostic('zh-Hans', 'Generation failed. Check the profile settings or run npm run gen -- --ios in the terminal for details.'), /在终端运行 npm run gen -- --ios/)
+})
+
+test('Clash LAN access permits local IP ranges, not public ones', () => {
+  for (const address of ['127.0.0.1', '192.168.0.2', '10.0.0.1', '172.31.0.1', '169.254.0.2', '100.64.1.1', '::ffff:192.168.0.2', 'fd00::1', '::1']) {
+    assert.equal(isLocalAddress(address), true, address)
+  }
+  for (const address of ['8.8.8.8', '172.32.0.1', '100.128.0.1', '2001:db8::1', 'invalid']) {
+    assert.equal(isLocalAddress(address), false, address)
+  }
+})
+
+test('advertises the physical LAN instead of loopback, link-local or virtual interfaces', () => {
+  const iface = (address, internal = false) => [{ address, internal, family: 'IPv4' }]
+  const interfaces = { lo0: iface('127.0.0.1', true), en23: iface('169.254.1.2'), bridge100: iface('192.168.252.1'), en1: iface('192.168.0.33') }
+  assert.equal(clashUrls('0.0.0.0', 8890, { lanOnly: true, interfaces })[0], 'http://192.168.0.33:8890/Clash.yaml')
+  assert.deepEqual(clashUrls('127.0.0.1', 8890, { lanOnly: true, interfaces }), [])
+})
+
+test('starts a LAN Clash listener alongside the local-only editor and serves the current output', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'surge-clash-lan-'))
+  t.after(() => rm(directory, { recursive: true, force: true }))
+  const configPath = join(directory, 'conf-gen.json')
+  const { editor, clash } = await startWebUI({ editorPort: 0, profilePort: 0, configPath })
+  t.after(() => Promise.all([editor, clash].map(server => new Promise(resolve => server.close(resolve)))))
+  assert.equal(editor.address().address, '127.0.0.1')
+  assert.equal(clash.address().address, '0.0.0.0')
+  const base = `http://127.0.0.1:${clash.address().port}`
+  const statusUrl = `http://127.0.0.1:${editor.address().port}/api/clash-status`
+  assert.equal((await fetch(statusUrl)).status, 403)
+  const status = await (await fetch(statusUrl, { headers: { 'x-surge-config': '1' } })).json()
+  assert.equal(status.running, true)
+  assert.equal(status.lanUrl, clashUrls('0.0.0.0', clash.address().port, { lanOnly: true })[0] ?? null)
+  for (const path of ['/api/clash-status', '/api/config', '/conf-gen.json', '/.backups/saved.json']) {
+    assert.equal((await fetch(`${base}${path}`)).status, 404)
+  }
+  assert.equal((await fetch(`${base}/Clash.yaml`, { method: 'POST' })).status, 405)
+  const first = join(directory, 'first')
+  await writeFile(configPath, JSON.stringify({ outDir: first }))
+  assert.equal((await fetch(`${base}/Clash.yaml`)).status, 503)
+  await mkdir(first)
+  await writeFile(join(first, 'Clash.yaml'), 'proxies: []\n')
+  const profile = await fetch(`${base}/Clash.yaml`)
+  assert.equal(profile.status, 200)
+  assert.equal(profile.headers.get('cache-control'), 'no-store')
+  assert.equal(await profile.text(), 'proxies: []\n')
+  const head = await fetch(`${base}/Clash.yaml`, { method: 'HEAD' })
+  assert.equal(head.status, 200)
+  assert.equal(await head.text(), '')
+  await writeFile(join(first, 'Clash.yaml'), 'port: 7890\n')
+  assert.equal(await (await fetch(`${base}/Clash.yaml`)).text(), 'port: 7890\n')
+  const next = join(directory, 'next')
+  await mkdir(next)
+  await writeFile(join(next, 'Clash.yaml'), 'port: 7891\n')
+  await writeFile(configPath, JSON.stringify({ outDir: next }))
+  assert.equal(await (await fetch(`${base}/Clash.yaml`)).text(), 'port: 7891\n')
+  await assert.rejects(startWebUI({ editorPort: 0, profilePort: clash.address().port }), /CLASH_PORT/)
 })
 
 async function fixture(t) {
@@ -81,6 +138,7 @@ test('restricts file access to the local editor and serves only allowlisted asse
   const { base, api, configPath } = await fixture(t)
   const headers = { 'x-surge-config': '1' }
   assert.equal((await fetch(`${base}/api/config`)).status, 403)
+  assert.deepEqual(await (await api('GET', undefined, '/api/clash-status')).json(), { running: false, lanUrl: null })
   assert.equal((await fetch(`${base}/api/config`, { headers: { ...headers, Origin: 'https://example.net' } })).status, 403)
   assert.equal((await fetch(`${base}/conf-gen.json`)).status, 404)
   assert.match((await fetch(`${base}/i18n.mjs`)).headers.get('content-type'), /text\/javascript/)
@@ -137,6 +195,35 @@ test('refuses to overwrite the configuration when the backup cannot be written',
 async function exampleConfig() {
   return JSON.parse(await readFile(new URL('../conf-gen.example.json', import.meta.url), 'utf8'))
 }
+
+test('combines legacy host pins in both profiles and stores a single shared variable', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'shared-hosts')
+  delete config.vars.HOST_PINS
+  config.vars.IOS_HOST_PINS = 'ios-only.example = 192.0.2.10\ncommon.example = 192.0.2.12'
+  config.vars.CLASH_HOST_PINS = 'COMMON.example = 192.0.2.12\nclash-only.example = 192.0.2.14'
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['ios', 'clash'], sync: false, revision })).status, 200)
+  const ios = await readFile(join(config.outDir, 'Surge-iOS.conf'), 'utf8')
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  for (const [host, ip] of [['ios-only.example', '192.0.2.10'], ['common.example', '192.0.2.12'], ['clash-only.example', '192.0.2.14']]) {
+    assert.ok(ios.includes(`${host} = ${ip}`))
+    assert.ok(clash.includes(`"${host}": "${ip}"`))
+  }
+  assert.doesNotMatch(ios + clash, /COMMON\.example/)
+  const conflict = { ...config, vars: { ...config.vars, CLASH_HOST_PINS: 'common.example = 192.0.2.19' } }
+  const invalid = await api('PUT', { config: conflict, revision })
+  assert.equal(invalid.status, 422)
+  assert.match((await invalid.json()).error, /conflicts with another address/)
+  assert.equal((await api('PUT', { config, revision })).status, 200)
+  const saved = JSON.parse(await readFile(configPath, 'utf8'))
+  assert.equal(saved.vars.HOST_PINS, 'ios-only.example = 192.0.2.10\ncommon.example = 192.0.2.12\nclash-only.example = 192.0.2.14')
+  assert.equal(Object.hasOwn(saved.vars, 'IOS_HOST_PINS'), false)
+  assert.equal(Object.hasOwn(saved.vars, 'CLASH_HOST_PINS'), false)
+  assert.equal(saved.vars.SURGE_API_KEY, config.vars.SURGE_API_KEY)
+})
 
 test('renders the selected profiles from the saved revision and honors outDir', async t => {
   const { api, base, configPath, directory, generate } = await fixture(t)
