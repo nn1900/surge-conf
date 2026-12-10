@@ -84,8 +84,9 @@ engines support works. Templates loop over whatever is declared:
 Proxy = select, …, {{vps.names}}, {{subscriptions.include}}
 ```
 
-Each VPS also yields a chained variant — `<name> - Relay`, routed through the
-`Relay` group via `underlying-proxy` in Surge and `dialer-proxy` in Clash.
+Each VPS is chained through the `Relay` group (`underlying-proxy` in Surge,
+`dialer-proxy` in Clash). `Relay` lists `Direct` and the subscription nodes,
+so the hop is chosen once: `Direct` dials the VPS itself.
 
 Adding a third VPS or a second subscription is an edit to `conf-gen.json`;
 neither the templates nor the generator change.
@@ -105,8 +106,8 @@ Home Exit  = select, "Home Snell", "Home SS", "Tailnet"   # pick the exit
 ```
 
 `Home Exit` is also offered in `Proxy`; nothing routes to it by rule. These
-nodes stay out of `vps[]` because those become directly usable nodes with a
-`- Relay` twin. Clash gets only nodes whose `engines` include `clash` (mihomo
+nodes stay out of `vps[]` because those are exits of their own and already
+chain through `Relay`. Clash gets only nodes whose `engines` include `clash` (mihomo
 has no Snell v6). Without the section, every token renders empty. Field
 reference: `conf-gen.example.json`.
 
@@ -217,7 +218,8 @@ declared on a group. Chains are built by defining a proxy policy that carries
 the parameter:
 
 ```ini
-My VPS 1 - Relay = snell, …, underlying-proxy=Relay
+My VPS 1 = snell, …, underlying-proxy=Relay
+Relay = select, Direct, include-other-group="Subscription"
 ```
 
 **`external-policy-name-prefix` renames, it does not filter.** Two groups

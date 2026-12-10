@@ -21,7 +21,6 @@
 // and interpolate computed lists wherever providers are referenced:
 //
 //   {{vps.names}}              "A", "B"
-//   {{vps.relayNames}}         "A - Relay", "B - Relay"
 //   {{subscriptions.include}}  include-other-group="Sub1,Sub2"
 //   {{subscriptions.use}}      [sub1, sub2]
 //
@@ -188,7 +187,6 @@ if (!cfg) {
 // an open bag of parameters, emitted in each engine's own syntax.
 
 const relayGroup = cfg.relayGroup ?? 'Relay'
-const relaySuffix = cfg.relaySuffix ?? ' - Relay'
 
 const need = (obj, field, what) => {
   if (obj[field] === undefined || obj[field] === '') fail(`${what} is missing "${field}"`, [JSON.stringify(obj)])
@@ -207,8 +205,6 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   const port = need(v, 'port', `vps "${name}"`)
   const base = v.params ?? {}
   const clashParams = { ...base, ...(v.clashParams ?? {}) }
-  const relayName = `${name}${relaySuffix}`
-
   const surgeLine = (nm, extra = []) =>
     `${nm} = ${[type, server, port, ...surgeParams(base), ...extra].join(', ')}`
 
@@ -224,11 +220,9 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   return {
     ...v,
     name,
-    relayName,
-    surge: surgeLine(name),
-    surgeRelay: surgeLine(relayName, [`underlying-proxy=${relayGroup}`]),
-    clash: clashBlock(name),
-    clashRelay: clashBlock(relayName, { 'dialer-proxy': relayGroup }),
+    // The hop is chosen once, in the Relay group. Direct there means no hop.
+    surge: surgeLine(name, [`underlying-proxy=${relayGroup}`]),
+    clash: clashBlock(name, { 'dialer-proxy': relayGroup }),
   }
 })
 
@@ -335,8 +329,9 @@ if (!vps.length && !subs.length) fail(`${cfgName} declares no vps and no subscri
 // reach it over their own Tailscale. An optional Surge Tailscale policy with
 // an exit node sits beside the nodes in the hand-picked exit group.
 //
-// Kept out of vps[] on purpose: those land in Proxy and AI Suite as directly
-// usable nodes and get a Relay twin, none of which fits a hop-only server.
+// Kept out of vps[] on purpose: those land in Proxy and AI Suite as their own
+// exits, and each of those already chains through Relay. A hop-only server
+// would then be chained twice.
 // Without a macminitw section every token below renders empty.
 
 const q = (s) => `"${s}"`
@@ -539,11 +534,13 @@ const computed = {
     }
   })(),
   'vps.names': list(vps.map((v) => q(v.name))),
-  'vps.relayNames': list(vps.map((v) => q(v.relayName))),
-  'vps.allNames': list([...vps.map((v) => q(v.name)), ...vps.map((v) => q(v.relayName))]),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`
+    : '',
+  // Leading comma, so a template can write `Direct{{subscriptions.includeLead}}`.
+  'subscriptions.includeLead': subs.length
+    ? `, include-other-group="${subs.map((s) => s.includeName).join(',')}"`
     : '',
   // Clash has no include-other-group, so the routing groups filter their own
   // use: list instead. One filter covers every provider in the group.

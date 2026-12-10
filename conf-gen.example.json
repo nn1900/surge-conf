@@ -17,13 +17,12 @@
   "outDir": ".conf",
 
   "$comment_relay": [
-    "Chained variants are derived from every vps: a second policy named",
-    "<name><relaySuffix> whose transport comes from <relayGroup>, via",
-    "underlying-proxy in Surge and dialer-proxy in Clash.",
-    "Defaults: relayGroup \"Relay\", relaySuffix \" - Relay\"."
+    "Every vps is chained through <relayGroup>, via underlying-proxy in Surge",
+    "and dialer-proxy in Clash. The group lists Direct plus the subscription",
+    "nodes, so Direct dials the VPS itself and any other member is the hop.",
+    "Default relayGroup: \"Relay\"."
   ],
   "relayGroup": "Relay",
-  "relaySuffix": " - Relay",
 
   "$comment_vps": [
     "Required: name, type, server, port.",

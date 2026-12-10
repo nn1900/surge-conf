@@ -106,10 +106,6 @@ proxies:
 {{clash}}
 
 {{/vps}}
-{{#vps}}
-{{clashRelay}}
-
-{{/vps}}
 {{#macminitwClash}}
 {{clash}}
 
@@ -132,10 +128,12 @@ proxy-groups:
 {{clashGroup}}
 {{/subscriptions}}
 
-  # The same nodes as the subscription groups, but with its own selection
-  # state, so changing the browsing node does not move the chains' entry hop.
+  # One hop for every VPS. DIRECT dials the VPS itself; a subscription node
+  # carries it. Its own selection, so changing the browsing node does not
+  # move the hop.
   - name: "{{relayGroup}}"
     type: select
+    proxies: ["DIRECT"]
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 
 {{macminitw.clashGroups}}
@@ -152,19 +150,19 @@ proxy-groups:
   # One group per AI vendor so each can keep its own exit; AI Suite takes the rest.
   - name: "Anthropic"
     type: select
-    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "OpenAI"
     type: select
-    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "Gemini"
     type: select
-    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "AI Suite"
     type: select
-    proxies: [{{vps.allNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   # Every routing group offers the connectivity providers after its usual
   # default: VPSes, Taiwan Home, and each subscription as one group entry.
