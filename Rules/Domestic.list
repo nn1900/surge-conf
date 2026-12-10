@@ -329,7 +329,12 @@ DOMAIN-SUFFIX,ipstatp.com
 # ByteDance's overseas probe, so only perfops is listed.
 DOMAIN-SUFFIX,127.net
 DOMAIN,perfops.byte-test.com
+# Cloudflare's China network. The global names are in Cloudflare.list.
+DOMAIN-SUFFIX,cloudflare.cn
 DOMAIN-SUFFIX,cloudflare-cn.com
+DOMAIN-SUFFIX,cloudflarechina.cn
+DOMAIN-SUFFIX,cloudflarecn.net
+DOMAIN-SUFFIX,cloudflareinsights-cn.com
 DOMAIN,perfops.cloudflareperf.com
 # Huya: the site and its streams, its static CDN, and the duowan hosts it loads.
 DOMAIN-SUFFIX,huya.com
