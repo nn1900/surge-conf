@@ -18,6 +18,7 @@ conf-gen.json                            gitignored your providers
 Rules/                                   tracked    64 vendored rule sets, 7 maintained here
 scripts/                                 tracked    gen, link, sync
 wiki/clash.md                            notes on the Clash ecosystem
+web-ui/                                  local editor for conf-gen.json
 ```
 
 Templates hold structure only. They do not know your providers' names,
@@ -35,6 +36,17 @@ pnpm sync             # yarn sync              | npm run sync
 ```
 
 `conf-gen.example.json` documents every option, required and optional.
+
+### Edit configuration in a browser
+
+Run `npm run web-ui`, then open <http://127.0.0.1:4173>. Edit your VPS
+nodes, subscription feeds, and profile settings, then select **Save configuration**
+to update the gitignored `conf-gen.json`. Use **Advanced options** to edit proxy
+parameters and engine overrides, or **Profile settings** to edit template variables
+and the home exit. **Advanced JSON** remains available for direct file editing. If you're starting a new file, see the `vars` section of
+`conf-gen.example.json` for the template variables to set in **Profile settings**.
+The editor is local-only; it doesn't generate profiles or deploy to servers.
+After saving, run `npm run gen -- --all` to render both profiles.
 
 ## Commands
 
