@@ -102,10 +102,10 @@ tun:
     - tcp://any:53
 
 proxies:
-{{#vps}}
+{{#vpsClash}}
 {{clash}}
 
-{{/vps}}
+{{/vpsClash}}
 {{#macminitwClash}}
 {{clash}}
 
@@ -121,7 +121,7 @@ proxy-groups:
   # group; use: is the mihomo equivalent, and can sit alongside proxies:.
   - name: "Proxy"
     type: select
-    proxies: ["Auto - UrlTest", {{vps.names}}{{macminitw.clashMember}}]
+    proxies: ["Auto - UrlTest", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}]
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 
 {{#subscriptions}}
@@ -148,21 +148,27 @@ proxy-groups:
     expected-status: 204   # a captive portal answering 200 is not a live node
 
   # One group per AI vendor so each can keep its own exit; AI Suite takes the rest.
+  # ai.namesLead is the direct residential exit, first so a fresh profile uses it.
   - name: "Anthropic"
     type: select
-    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "OpenAI"
     type: select
-    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "Gemini"
     type: select
-    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "AI Suite"
     type: select
-    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+
+  # STUN only. No DIRECT. The residential nodes are selectable; they do not carry UDP.
+  - name: "WebRTC"
+    type: select
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, {{ai.clashNamesLead}}"REJECT"]
 
   # Every routing group offers the connectivity providers after its usual
   # default: VPSes, Taiwan Home, and each subscription as one group entry.
@@ -177,6 +183,12 @@ proxy-groups:
   - name: "Meta"
     type: select
     proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+
+  # Cloudflare's global network. China names stay on Domestic. No DIRECT.
+  # The residential exit is selectable here; Proxy stays the default.
+  - name: "Cloudflare"
+    type: select
+    proxies: ["Proxy", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "Streaming"
     type: select
@@ -243,6 +255,11 @@ rule-providers:
     behavior: classical
     payload:
 {{clashPayload.Meta}}
+  Cloudflare:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Cloudflare}}
   LAN:
     type: http
     behavior: classical
@@ -778,9 +795,13 @@ rules:
   - RULE-SET,Anthropic,Anthropic
   - RULE-SET,OpenAI,OpenAI
   - RULE-SET,Gemini,Gemini
-  # NTP takes Anthropic's exit.
-  - GEOSITE,category-ntp,Anthropic
-  - DST-PORT,123,Anthropic
+  # NTP is UDP. The residential AI exit does not carry it, so it stays on Proxy.
+  - GEOSITE,category-ntp,Proxy
+  - DST-PORT,123,Proxy
+  # Google STUN is port 19302; Cloudflare and most other STUN use 3478.
+  - DOMAIN-KEYWORD,stun,WebRTC
+  - DST-PORT,19302,WebRTC
+  - DST-PORT,3478,WebRTC
   - RULE-SET,Google_Shared,Google
   # Before AI_Suite, which names meta.ai and meta.com too.
   - RULE-SET,Meta,Meta
@@ -873,6 +894,8 @@ rules:
 
   - RULE-SET,miHoYo,Domestic
 
+  # Before Proxy, which also names cloudflare.com. China names stay on Domestic.
+  - RULE-SET,Cloudflare,Cloudflare
   - RULE-SET,Proxy,Proxy
 
   # Domestic hosts the provider lacks; see Shared.base.ini.
@@ -1020,6 +1043,7 @@ rules:
   # v2fly geosite:cn. See Shared.base.ini.
   - RULE-SET,GeolocationCN,Domestic
   - RULE-SET,Domestic,Domestic
+  - RULE-SET,Cloudflare,Cloudflare,no-resolve
   - RULE-SET,LAN,DIRECT,no-resolve
   - RULE-SET,Domestic_IPs,Domestic,no-resolve
   - RULE-SET,ASN_China,Domestic,no-resolve

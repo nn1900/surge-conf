@@ -197,7 +197,18 @@ const need = (obj, field, what) => {
 const surgeParams = (params) =>
   Object.entries(params ?? {}).map(([k, v]) => `${k}=${v}`)
 
-const yamlScalar = (v) => (typeof v === 'string' && !/^[\w.@/:+-]+$/.test(v) ? JSON.stringify(v) : String(v))
+const yamlScalar = (v) => {
+  if (typeof v === 'string' && (/^[0-9a-fA-F]+$/.test(v) || !/^[\w.@/:+-]+$/.test(v))) return JSON.stringify(v)
+  return String(v)
+}
+
+const yamlFields = (obj, indent) => Object.entries(obj).flatMap(([k, val]) => {
+  const pad = ' '.repeat(indent)
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    return [`${pad}${k}:`, ...yamlFields(val, indent + 2)]
+  }
+  return [`${pad}${k}: ${yamlScalar(val)}`]
+})
 
 const vps = (cfg.vps ?? []).map((v, i) => {
   const name = need(v, 'name', `vps[${i}]`)
@@ -205,9 +216,20 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   const server = need(v, 'server', `vps "${name}"`)
   const port = need(v, 'port', `vps "${name}"`)
   const base = v.params ?? {}
-  const clashParams = { ...base, ...(v.clashParams ?? {}) }
+  const engines = v.engines ?? ['surge', 'clash']
+  // Surge can dial a different protocol than Clash. surgeType/server/port
+  // and surgeParams default to the shared fields.
+  const surgeType = v.surgeType ?? type
+  const surgeServer = v.surgeServer ?? server
+  const surgePort = v.surgePort ?? port
+  const surgeBase = v.surgeParams ?? base
+  // clashOnly: Clash does not understand the Surge parameter names, so it
+  // gets clashParams alone. Otherwise Clash inherits params and overrides them.
+  const clashParams = v.clashOnly ? { ...(v.clashParams ?? {}) } : { ...base, ...(v.clashParams ?? {}) }
+  // relay:false dials the server directly. The default chains through Relay.
+  const relay = v.relay === false ? [] : [`underlying-proxy=${relayGroup}`]
   const surgeLine = (nm, extra = []) =>
-    `${nm} = ${[type, server, port, ...surgeParams(base), ...extra].join(', ')}`
+    `${nm} = ${[surgeType, surgeServer, surgePort, ...surgeParams(surgeBase), ...extra].join(', ')}`
 
   const clashBlock = (nm, extra = {}) =>
     [
@@ -215,15 +237,16 @@ const vps = (cfg.vps ?? []).map((v, i) => {
       `    type: ${type}`,
       `    server: ${server}`,
       `    port: ${port}`,
-      ...Object.entries({ ...clashParams, ...extra }).map(([k, val]) => `    ${k}: ${yamlScalar(val)}`),
+      ...yamlFields({ ...clashParams, ...extra }, 4),
     ].join('\n')
 
   return {
     ...v,
     name,
-    // The hop is chosen once, in the Relay group. Direct there means no hop.
-    surge: surgeLine(name, [`underlying-proxy=${relayGroup}`]),
-    clash: clashBlock(name, { 'dialer-proxy': relayGroup }),
+    aiOnly: v.aiOnly === true,
+    engines,
+    surge: engines.includes('surge') ? surgeLine(name, relay) : '',
+    clash: engines.includes('clash') ? clashBlock(name, v.relay === false ? {} : { 'dialer-proxy': relayGroup }) : '',
   }
 })
 
@@ -522,8 +545,11 @@ const computed = {
     const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
-  'vps.names': list(vps.map((v) => q(v.name))),
-  'vps.groupsMember': vps.map((v) => `, ${q(v.name)}`).join(''),
+  // aiOnly nodes stay out of vps.names. Templates add them with ai.*NamesLead.
+  'vps.names': list(vps.filter((v) => !v.aiOnly).map((v) => q(v.name))),
+  'vps.groupsMember': vps.filter((v) => !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
+  'ai.surgeNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
+  'ai.clashNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`
@@ -566,6 +592,8 @@ const computed = {
 
 const lists = {
   vps,
+  vpsSurge: vps.filter((v) => v.engines.includes('surge')),
+  vpsClash: vps.filter((v) => v.engines.includes('clash')),
   subscriptions: subs,
   macminitw: mm?.surgeNodes ?? [],
   macminitwClash: mm?.clashNodes ?? [],
