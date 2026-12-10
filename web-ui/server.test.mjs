@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { clashUrls, isLocalAddress } from '../scripts/serve-clash.mjs'
 import { createConfigServer, startWebUI } from './server.mjs'
-import { detectLocale, localizeDiagnostic, translate } from './public/i18n.mjs'
+import { detectLocale, localizeDiagnostic, translate } from './src/shared/messages.mjs'
 
 test('detects supported browser locales in preference order', () => {
   assert.equal(detectLocale(['es-ES', 'zh-TW', 'en']), 'zh-Hant')
@@ -86,7 +86,8 @@ test('starts a LAN Clash listener alongside the local-only editor and serves the
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'surge-config-ui-'))
   const configPath = join(directory, 'conf-gen.json')
-  const server = createConfigServer({ configPath }).listen(0, '127.0.0.1')
+  const frontendDir = join(directory, 'frontend')
+  const server = createConfigServer({ configPath, frontendDir }).listen(0, '127.0.0.1')
   t.after(async () => {
     await new Promise(resolve => server.close(resolve))
     await rm(directory, { recursive: true, force: true })
@@ -98,7 +99,7 @@ async function fixture(t) {
     headers: { 'x-surge-config': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  return { base, api, configPath, directory, generate: body => api('POST', body, '/api/generate') }
+  return { base, api, configPath, directory, frontendDir, generate: body => api('POST', body, '/api/generate') }
 }
 
 test('loads defaults without creating a file and saves a private, round-trippable config', async t => {
@@ -135,16 +136,25 @@ test('rejects invalid edits and preserves external changes', async t => {
 })
 
 test('restricts file access to the local editor and serves only allowlisted assets', async t => {
-  const { base, api, configPath } = await fixture(t)
+  const { base, api, configPath, frontendDir } = await fixture(t)
   const headers = { 'x-surge-config': '1' }
   assert.equal((await fetch(`${base}/api/config`)).status, 403)
   assert.deepEqual(await (await api('GET', undefined, '/api/clash-status')).json(), { running: false, lanUrl: null })
   assert.equal((await fetch(`${base}/api/config`, { headers: { ...headers, Origin: 'https://example.net' } })).status, 403)
   assert.equal((await fetch(`${base}/conf-gen.json`)).status, 404)
-  assert.match((await fetch(`${base}/i18n.mjs`)).headers.get('content-type'), /text\/javascript/)
-  const page = await fetch(base)
-  assert.equal(page.status, 200)
-  assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+  assert.equal((await fetch(base)).status, 503)
+  await mkdir(join(frontendDir, 'assets'), { recursive: true })
+  await writeFile(join(frontendDir, 'index.html'), '<div id="root"></div>')
+  await writeFile(join(frontendDir, 'assets', 'index-test.js'), 'void 0')
+  for (const path of ['/', '/settings?test=1']) {
+    const page = await fetch(`${base}${path}`)
+    assert.equal(page.status, 200)
+    assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/)
+    assert.match(await page.text(), /id="root"/)
+  }
+  assert.match((await fetch(`${base}/assets/index-test.js`)).headers.get('content-type'), /text\/javascript/)
+  assert.equal((await fetch(`${base}/src/app/App.jsx`)).status, 404)
+  assert.equal((await fetch(`${base}/assets/%2e%2e%2fconf-gen.json`)).status, 404)
   await writeFile(configPath, '{ "credential": "never echo this",')
   const malformed = await api()
   assert.equal(malformed.status, 422)

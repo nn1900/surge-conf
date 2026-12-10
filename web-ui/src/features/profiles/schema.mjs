@@ -1,4 +1,4 @@
-import { readHostPins } from '../../lib/host-pins.mjs'
+import { readHostPins } from '../../../../lib/host-pins.mjs'
 
 export const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 

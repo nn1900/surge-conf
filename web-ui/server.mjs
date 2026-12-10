@@ -8,19 +8,13 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { normalizeHostPins } from '../lib/host-pins.mjs'
 import { clashHost, clashPort, clashUrls, createClashServer } from '../scripts/serve-clash.mjs'
-import { isObject, validateConfig } from './public/config.mjs'
+import { isObject, validateConfig } from './src/features/profiles/schema.mjs'
+import { serveFrontend } from './server/static.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const root = dirname(here)
 const limit = 1024 * 1024
-const files = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
-  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
-  ['/app.mjs', ['app.mjs', 'text/javascript; charset=utf-8']],
-  ['/config.mjs', ['config.mjs', 'text/javascript; charset=utf-8']],
-  ['/i18n.mjs', ['i18n.mjs', 'text/javascript; charset=utf-8']],
-  ['/lib/host-pins.mjs', [join(root, 'lib', 'host-pins.mjs'), 'text/javascript; charset=utf-8']],
-])
+const dist = join(here, 'dist')
 const revisionOf = contents => createHash('sha256').update(contents).digest('hex')
 const exec = promisify(execFile)
 const profileFlags = { macos: '--macos', ios: '--ios', clash: '--clash' }
@@ -112,7 +106,7 @@ async function generateProfiles(configPath, config, profiles, sync) {
   return { profiles, synced: sync }
 }
 
-export function createConfigServer({ configPath = join(root, 'conf-gen.json'), clashStatus = () => ({ running: false, lanUrl: null }) } = {}) {
+export function createConfigServer({ configPath = join(root, 'conf-gen.json'), frontendDir = dist, clashStatus = () => ({ running: false, lanUrl: null }) } = {}) {
   let generating = false
   return createServer({ requestTimeout: 15_000 }, async (req, res) => {
     const send = (status, type, body) => {
@@ -200,10 +194,7 @@ export function createConfigServer({ configPath = join(root, 'conf-gen.json'), c
           generating = false
         }
       }
-      if (req.method === 'GET' && files.has(req.url)) {
-        const [name, type] = files.get(req.url)
-        return send(200, type, readFileSync(resolve(here, 'public', name)))
-      }
+      if (serveFrontend(req, send, frontendDir)) return
       throw new RequestError(404, 'Not found.')
     } catch (error) {
       return json(error.status ?? 500, { error: error.status ? error.message : 'Could not read or save the file. Check the local file permissions.' })

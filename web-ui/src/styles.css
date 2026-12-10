@@ -38,6 +38,7 @@ button:disabled { opacity: .54; cursor: not-allowed; }
 .sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 33px; overflow: auto; color: white; background: var(--navy); padding: 26px 15px 21px; }
 .brand { display: flex; gap: 11px; align-items: center; padding-inline: 8px; font-size: 1.08rem; font-weight: 720; line-height: 1.25; }
 .brand svg { color: var(--ice); flex: none; }
+.brand-link { color: inherit; text-decoration: none; }
 .brand small, .local-note small { display: block; color: #bdd0e1; font-size: .8rem; font-weight: 450; margin-top: 4px; }
 nav { display: grid; gap: 4px; }
 .nav-item { justify-content: flex-start; display: flex; align-items: center; gap: 10px; min-height: 43px; font-size: .92rem; font-weight: 560; text-decoration: none; color: #e6eff7; background: transparent; border: 0; border-radius: 6px; padding: 8px 11px; white-space: nowrap; }

@@ -15,7 +15,9 @@
     "server:gen": "node server/gen.mjs",
     "server:deploy": "node server/deploy.mjs",
     "check": "npm run dev --prefix web",
-    "web-ui": "node web-ui/server.mjs",
-    "test:web-ui": "node --test web-ui/server.test.mjs"
+    "web-ui": "npm run build --prefix web-ui && node web-ui/server.mjs",
+    "web-ui:api": "node web-ui/server.mjs",
+    "web-ui:dev": "npm run dev --prefix web-ui",
+    "test:web-ui": "node --test web-ui/*.test.mjs"
   }
 }

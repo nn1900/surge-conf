@@ -39,7 +39,8 @@ pnpm sync             # yarn sync              | npm run sync
 
 ### Edit configuration in a browser
 
-Run `npm run web-ui`, then open <http://127.0.0.1:4173>. Edit your VPS
+Run `npm ci --prefix web-ui` once to install the editor's own dependencies.
+Then run `npm run web-ui` and open <http://127.0.0.1:4173>. Edit your VPS
 nodes, subscription feeds, and profile settings, then select **Save configuration**
 to update the gitignored `conf-gen.json`. Use **Advanced options** to edit proxy
 parameters and engine overrides, or open **Profile settings** to edit shared host
@@ -49,6 +50,11 @@ for direct file editing. If you're starting a new file, see the `vars` section o
 Each overwrite saves the previous file to `.backups/` first. Backups are
 private and gitignored; they contain the same credentials as `conf-gen.json`.
 There is no previous version to back up on the first save.
+
+For local development, run `npm run web-ui:api` in one terminal and
+`npm run web-ui:dev` in another, then open <http://127.0.0.1:5174>. The Vite app
+proxies the local API and does not depend on the separate `web/` app. See
+[`web-ui/README.md`](web-ui/README.md) for the feature and routing layout.
 
 The **Language** menu follows your browser by default and offers English,
 Simplified Chinese, and Traditional Chinese. An explicit choice is remembered
