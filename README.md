@@ -45,8 +45,19 @@ to update the gitignored `conf-gen.json`. Use **Advanced options** to edit proxy
 parameters and engine overrides, or **Profile settings** to edit template variables
 and the home exit. **Advanced JSON** remains available for direct file editing. If you're starting a new file, see the `vars` section of
 `conf-gen.example.json` for the template variables to set in **Profile settings**.
-The editor is local-only; it doesn't generate profiles or deploy to servers.
-After saving, run `npm run gen -- --all` to render both profiles.
+Each overwrite saves the previous file to `.backups/` first. Backups are
+private and gitignored; they contain the same credentials as `conf-gen.json`.
+There is no previous version to back up on the first save.
+
+The **Language** menu follows your browser by default and offers English,
+Simplified Chinese, and Traditional Chinese. An explicit choice is remembered
+in this browser and does not change the configuration file.
+
+After saving, select **Generate profiles** and choose Surge Mac, Surge iOS,
+and/or Clash. **Sync to iCloud** is off by default. When selected, it publishes
+only the selected Surge profiles plus their shared configuration and rules to
+Surge’s iCloud Drive folder. An unselected Surge profile already in iCloud is
+kept; Clash always stays local. The editor doesn’t deploy to servers.
 
 ## Commands
 

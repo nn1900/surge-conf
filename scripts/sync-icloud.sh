@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Publish the profiles and rule sets into Surge's iCloud Drive container so
-# Surge iOS can pick them up. Extra args are passed through to rsync
+# Publish the profiles and rule sets into Surge's iCloud Drive container.
+# Extra args are passed through to rsync
 # (e.g. --dry-run).
 #
 # Everything goes into a subdirectory (Surge iOS 4.0.2+ can choose a profile
@@ -31,8 +31,10 @@ Usage
   Publishes what gen-conf wrote to .conf (override with SURGE_CONF_DIR).
 
 Options
-  --with-macos   also publish Surge-Macos.conf
-  --no-macos     do not (default)
+  --with-macos          publish both iOS and macOS profiles
+  --no-macos            publish only iOS (default)
+  --macos-only          publish only macOS
+  --keep-other-profile  preserve the unselected Surge profile at the destination
   -h, --help     show this help
   anything else is passed straight through to rsync, e.g. --dry-run
 
@@ -48,11 +50,15 @@ USAGE
 # Our own flags are consumed here; everything else goes on to rsync.
 RSYNC_ARGS=()
 WITH_MACOS="${SURGE_SYNC_MACOS:-0}"
+WITH_IOS=1
+KEEP_OTHER=0
 for arg in "$@"; do
   case "$arg" in
     -h|--help)             usage; exit 0 ;;
-    --with-macos|--macos)  WITH_MACOS=1 ;;
-    --no-macos)            WITH_MACOS=0 ;;
+    --with-macos|--macos)  WITH_MACOS=1; WITH_IOS=1 ;;
+    --no-macos)            WITH_MACOS=0; WITH_IOS=1 ;;
+    --macos-only)          WITH_MACOS=1; WITH_IOS=0 ;;
+    --keep-other-profile) KEEP_OTHER=1 ;;
     *)                     RSYNC_ARGS+=("$arg") ;;
   esac
 done
@@ -67,9 +73,15 @@ fi
 # Surge-Macos.conf is left out by default: it carries macOS-only keys
 # (http-listen, ipv6-vif) and would just clutter the iOS profile list. Pass
 # --with-macos when you want the Mac to read its profile from iCloud too.
-SOURCES=("$CONF/Shared.ini" "$CONF/Surge-iOS.conf" "$SRC/Rules")
-if [ "$WITH_MACOS" = "1" ]; then
-  SOURCES+=("$CONF/Surge-Macos.conf")
+SOURCES=("$CONF/Shared.ini" "$SRC/Rules")
+if [ "$WITH_IOS" = "1" ]; then SOURCES+=("$CONF/Surge-iOS.conf"); fi
+if [ "$WITH_MACOS" = "1" ]; then SOURCES+=("$CONF/Surge-Macos.conf"); fi
+
+# With a partial selection, keep any other platform already in iCloud.
+# An exclude also protects the matching destination file from --delete.
+if [ "$KEEP_OTHER" = "1" ]; then
+  if [ "$WITH_IOS" = "0" ]; then RSYNC_ARGS+=(--exclude=/Surge-iOS.conf); fi
+  if [ "$WITH_MACOS" != "1" ]; then RSYNC_ARGS+=(--exclude=/Surge-Macos.conf); fi
 fi
 
 for s in "${SOURCES[@]}"; do

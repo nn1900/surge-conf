@@ -1,10 +1,30 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
-import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createConfigServer } from './server.mjs'
+import { detectLocale, localizeDiagnostic, translate } from './public/i18n.mjs'
+
+test('detects supported browser locales in preference order', () => {
+  assert.equal(detectLocale(['es-ES', 'zh-TW', 'en']), 'zh-Hant')
+  assert.equal(detectLocale(['zh-HK']), 'zh-Hant')
+  assert.equal(detectLocale(['zh-Hant-CN']), 'zh-Hant')
+  assert.equal(detectLocale(['zh-Hans-TW']), 'zh-Hans')
+  assert.equal(detectLocale(['zh-CN', 'en']), 'zh-Hans')
+  assert.equal(detectLocale(['en-GB', 'zh-TW']), 'en')
+  assert.equal(detectLocale(['not_a_locale', 'ja-JP']), 'en')
+})
+
+test('translates labels and diagnostics without changing configuration data', () => {
+  assert.equal(translate('en', 'Save configuration'), 'Save configuration')
+  assert.equal(translate('zh-Hans', 'Edit {name}', { name: 'My VPS {name}' }), '编辑 My VPS {name}')
+  assert.equal(translate('zh-Hant', 'Save configuration'), '儲存設定')
+  assert.equal(translate('zh-Hant', 'CLASH_HOST_PINS'), 'CLASH_HOST_PINS')
+  assert.equal(localizeDiagnostic('zh-Hant', 'vps[0].port must be an integer from 1 to 65535.'), 'vps[0].port 必須是 1 到 65535 之間的整數。')
+  assert.match(localizeDiagnostic('zh-Hans', 'Generation failed. Check the profile settings or run npm run gen -- --ios in the terminal for details.'), /在终端运行 npm run gen -- --ios/)
+})
 
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), 'surge-config-ui-'))
@@ -16,16 +36,16 @@ async function fixture(t) {
   })
   await once(server, 'listening')
   const base = `http://127.0.0.1:${server.address().port}`
-  const api = (method = 'GET', body) => fetch(`${base}/api/config`, {
+  const api = (method = 'GET', body, endpoint = '/api/config') => fetch(`${base}${endpoint}`, {
     method,
     headers: { 'x-surge-config': '1', 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
-  return { base, api, configPath }
+  return { base, api, configPath, directory, generate: body => api('POST', body, '/api/generate') }
 }
 
 test('loads defaults without creating a file and saves a private, round-trippable config', async t => {
-  const { api, configPath } = await fixture(t)
+  const { api, configPath, directory } = await fixture(t)
   const { config, revision } = await (await api()).json()
   assert.equal(revision, null)
   assert.deepEqual(config.vps, [])
@@ -40,6 +60,7 @@ test('loads defaults without creating a file and saves a private, round-trippabl
   assert.equal((await stat(configPath)).mode & 0o777, 0o600)
   assert.deepEqual(JSON.parse(await readFile(configPath, 'utf8')), config)
   assert.deepEqual(await (await api()).json(), { config, revision: written.revision })
+  await assert.rejects(stat(join(directory, '.backups')), { code: 'ENOENT' })
 })
 
 test('rejects invalid edits and preserves external changes', async t => {
@@ -62,6 +83,7 @@ test('restricts file access to the local editor and serves only allowlisted asse
   assert.equal((await fetch(`${base}/api/config`)).status, 403)
   assert.equal((await fetch(`${base}/api/config`, { headers: { ...headers, Origin: 'https://example.net' } })).status, 403)
   assert.equal((await fetch(`${base}/conf-gen.json`)).status, 404)
+  assert.match((await fetch(`${base}/i18n.mjs`)).headers.get('content-type'), /text\/javascript/)
   const page = await fetch(base)
   assert.equal(page.status, 200)
   assert.match(page.headers.get('content-security-policy'), /frame-ancestors 'none'/)
@@ -77,4 +99,97 @@ test('accepts the tracked example and local configuration schema extensions', as
   config.subscriptions[0].clashFilter = '(?i)tokyo'
   config.macminitw.customSetting = true
   assert.equal((await api('PUT', { revision: null, config })).status, 200)
+})
+
+test('writes a distinct private backup of the previous bytes before each overwrite', async t => {
+  const { api, configPath, directory, base } = await fixture(t)
+  const existing = Buffer.from('{ "relayGroup": "Original" }\r\n')
+  await writeFile(configPath, existing)
+  const backupDir = join(directory, '.backups')
+  let previous = existing
+  for (const relayGroup of ['First edit', 'Second edit']) {
+    const before = await readdir(backupDir).catch(error => error.code === 'ENOENT' ? [] : Promise.reject(error))
+    const { revision } = await (await api()).json()
+    assert.equal((await api('PUT', { revision, config: { relayGroup } })).status, 200)
+    const added = (await readdir(backupDir)).filter(name => !before.includes(name))
+    assert.equal(added.length, 1)
+    assert.match(added[0], /^conf-gen-.*\.json$/)
+    const backup = join(backupDir, added[0])
+    assert.deepEqual(await readFile(backup), previous)
+    assert.equal((await stat(backup)).mode & 0o777, 0o600)
+    assert.equal((await fetch(`${base}/.backups/${added[0]}`)).status, 404)
+    previous = await readFile(configPath)
+  }
+  assert.equal((await stat(backupDir)).mode & 0o777, 0o700)
+})
+
+test('refuses to overwrite the configuration when the backup cannot be written', async t => {
+  const { api, configPath, directory } = await fixture(t)
+  await writeFile(configPath, '{}\n')
+  await writeFile(join(directory, '.backups'), 'not a directory')
+  const { revision } = await (await api()).json()
+  const response = await api('PUT', { revision, config: { relayGroup: 'Not saved' } })
+  assert.equal(response.status, 500)
+  assert.match((await response.json()).error, /Could not back up/)
+  assert.equal(await readFile(configPath, 'utf8'), '{}\n')
+})
+
+async function exampleConfig() {
+  return JSON.parse(await readFile(new URL('../conf-gen.example.json', import.meta.url), 'utf8'))
+}
+
+test('renders the selected profiles from the saved revision and honors outDir', async t => {
+  const { api, base, configPath, directory, generate } = await fixture(t)
+  const options = { profiles: ['macos', 'ios', 'clash'], sync: false, revision: null }
+  assert.equal((await generate(options)).status, 409)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'all')
+  await writeFile(configPath, JSON.stringify(config))
+  options.revision = (await (await api()).json()).revision
+  assert.equal((await fetch(`${base}/api/generate`, { method: 'POST' })).status, 403)
+  assert.equal((await generate({ ...options, revision: 'stale' })).status, 409)
+  assert.equal((await generate({ ...options, profiles: ['--out'] })).status, 422)
+  assert.equal((await generate({ ...options, profiles: ['clash'], sync: true })).status, 422)
+  assert.deepEqual(await (await generate(options)).json(), { profiles: options.profiles, synced: false })
+  assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-Macos.conf', 'Surge-iOS.conf'].sort())
+
+  config.outDir = join(directory, 'ios-and-clash')
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['ios', 'clash'], sync: false, revision })).status, 200)
+  assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-iOS.conf'].sort())
+})
+
+test('syncs selected Surge profiles without deleting the unselected platform', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  const cloud = join(directory, 'mock-icloud')
+  const destination = join(cloud, 'test-profiles')
+  const env = { SURGE_ICLOUD_DIR: cloud, SURGE_ICLOUD_SUBDIR: 'test-profiles' }
+  const previousEnv = Object.fromEntries(Object.keys(env).map(key => [key, process.env[key]]))
+  Object.assign(process.env, env)
+  t.after(() => {
+    for (const [key, value] of Object.entries(previousEnv)) {
+      if (value === undefined) delete process.env[key]
+      else process.env[key] = value
+    }
+  })
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  const mac = { profiles: ['macos', 'clash'], sync: true, revision }
+  const failed = await generate(mac)
+  assert.equal(failed.status, 502)
+  assert.match((await failed.json()).error, /generated locally, but iCloud sync failed/)
+  await stat(join(config.outDir, 'Surge-Macos.conf'))
+
+  await mkdir(destination, { recursive: true })
+  await writeFile(join(destination, 'Surge-iOS.conf'), 'existing iOS profile')
+  assert.deepEqual(await (await generate(mac)).json(), { profiles: mac.profiles, synced: true })
+  assert.equal(await readFile(join(destination, 'Surge-iOS.conf'), 'utf8'), 'existing iOS profile')
+  await assert.rejects(stat(join(destination, 'Clash.yaml')), { code: 'ENOENT' })
+  const macContents = await readFile(join(destination, 'Surge-Macos.conf'))
+  assert.equal((await generate({ profiles: ['ios'], sync: true, revision })).status, 200)
+  assert.deepEqual(await readFile(join(destination, 'Surge-Macos.conf')), macContents)
+  assert.notEqual(await readFile(join(destination, 'Surge-iOS.conf'), 'utf8'), 'existing iOS profile')
 })

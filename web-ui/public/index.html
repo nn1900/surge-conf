@@ -8,71 +8,108 @@
   <script src="/app.mjs" type="module"></script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to configuration</a>
+  <a class="skip" href="#main" data-i18n>Skip to configuration</a>
   <div class="shell">
-    <aside class="sidebar" aria-label="Configuration navigation">
+    <aside class="sidebar" aria-label="Configuration navigation" data-i18n-label>
       <div class="brand">
         <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path d="M6 19h5l3-8 4 12 3-7h5" fill="none" stroke="#192b40" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <div>Surge Config <small>Profile workspace</small></div>
+        <div>Surge Config <small data-i18n>Profile workspace</small></div>
       </div>
-      <nav aria-label="Sections">
-        <a href="#vps" class="nav-item"><span data-icon="server"></span> VPS nodes</a>
-        <a href="#subscriptions" class="nav-item"><span data-icon="feed"></span> Subscriptions</a>
-        <button class="nav-item" data-edit="settings" type="button" disabled><span data-icon="settings"></span> Profile settings</button>
-        <button class="nav-item" data-edit="json" type="button" disabled><span data-icon="code"></span> Advanced JSON</button>
+      <nav aria-label="Sections" data-i18n-label>
+        <a href="#vps" class="nav-item"><span data-icon="server"></span><span data-i18n>VPS nodes</span></a>
+        <a href="#subscriptions" class="nav-item"><span data-icon="feed"></span><span data-i18n>Subscriptions</span></a>
+        <button class="nav-item" data-edit="settings" type="button" disabled><span data-icon="settings"></span><span data-i18n>Profile settings</span></button>
+        <button class="nav-item" data-edit="json" type="button" disabled><span data-icon="code"></span><span data-i18n>Advanced JSON</span></button>
       </nav>
-      <div class="local-note"><span class="dot"></span> Local editor <small>Reads and writes on this machine.</small></div>
+      <div class="sidebar-footer">
+        <label class="language-field"><span data-i18n>Language</span>
+          <select id="language">
+            <option value="auto" data-i18n>Browser default</option>
+            <option value="en" lang="en">English</option>
+            <option value="zh-Hans" lang="zh-Hans">简体中文</option>
+            <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+          </select>
+        </label>
+        <div class="local-note"><span class="dot"></span><span data-i18n>Local editor</span><small data-i18n>Reads and writes on this machine.</small></div>
+      </div>
     </aside>
     <main id="main" tabindex="-1">
       <header class="workbar">
         <div class="workbar-inner">
           <div class="file"><span data-icon="file"></span><code>conf-gen.json</code><span id="file-state" class="file-state">Loading</span></div>
           <div class="actions">
-            <button id="reload" type="button" disabled><span data-icon="refresh"></span> Reload</button>
-            <button id="save" class="primary" type="button" disabled><span data-icon="save"></span> Save configuration</button>
+            <button id="reload" type="button" disabled><span data-icon="refresh"></span><span data-i18n>Reload</span></button>
+            <button id="open-generate" type="button" disabled><span data-icon="generate"></span><span data-i18n>Generate profiles</span></button>
+            <button id="save" class="primary" type="button" disabled><span data-icon="save"></span><span data-i18n>Save configuration</span></button>
           </div>
         </div>
         <div id="notice" class="notice" role="status" hidden></div>
       </header>
       <div class="content">
         <header class="intro">
-          <h1>Profile configuration</h1>
-          <p>Manage the VPS nodes and subscription feeds used to generate your Surge and Clash profiles.</p>
+          <h1 data-i18n>Profile configuration</h1>
+          <p data-i18n>Manage the VPS nodes and subscription feeds used to generate your Surge and Clash profiles.</p>
         </header>
-        <div class="route" aria-label="Configuration flow">
-          <div class="route-stop"><span data-icon="feed"></span><div><strong>Subscriptions</strong><small>Optional relay hops</small></div></div>
+        <div class="route" aria-label="Configuration flow" data-i18n-label>
+          <div class="route-stop"><span data-icon="feed"></span><div><strong data-i18n>Subscriptions</strong><small data-i18n>Optional relay hops</small></div></div>
           <span class="route-link" aria-hidden="true"></span>
-          <div class="route-stop"><span data-icon="route"></span><div><strong id="relay-name">Relay</strong><small>Direct or subscription hop</small></div></div>
+          <div class="route-stop"><span data-icon="route"></span><div><strong id="relay-name">Relay</strong><small data-i18n>Direct or subscription hop</small></div></div>
           <span class="route-link" aria-hidden="true"></span>
-          <div class="route-stop"><span data-icon="server"></span><div><strong>VPS nodes</strong><small>Configured exits</small></div></div>
+          <div class="route-stop"><span data-icon="server"></span><div><strong data-i18n>VPS nodes</strong><small data-i18n>Configured exits</small></div></div>
         </div>
         <section id="vps" class="inventory" aria-labelledby="vps-title">
           <header class="section-head">
-            <div><h2 id="vps-title">VPS nodes <span class="count" id="vps-count"></span></h2><p>Servers you manage, listed as proxy nodes in both profiles.</p></div>
-            <button data-edit="vps" type="button" disabled><span data-icon="plus"></span> Add VPS node</button>
+            <div><h2 id="vps-title"><span data-i18n>VPS nodes</span> <span class="count" id="vps-count"></span></h2><p data-i18n>Servers you manage, listed as proxy nodes in both profiles.</p></div>
+            <button data-edit="vps" type="button" disabled><span data-icon="plus"></span><span data-i18n>Add VPS node</span></button>
           </header>
-          <div id="vps-list" class="table-wrap">Loading VPS nodes…</div>
+          <div id="vps-list" class="table-wrap"><p data-i18n>Loading VPS nodes…</p></div>
         </section>
         <section id="subscriptions" class="inventory" aria-labelledby="subscriptions-title">
           <header class="section-head">
-            <div><h2 id="subscriptions-title">Subscriptions <span class="count" id="subscriptions-count"></span></h2><p>Provider feeds for Surge and Clash. Feed URLs are hidden in this list.</p></div>
-            <button data-edit="subscriptions" type="button" disabled><span data-icon="plus"></span> Add subscription</button>
+            <div><h2 id="subscriptions-title"><span data-i18n>Subscriptions</span> <span class="count" id="subscriptions-count"></span></h2><p data-i18n>Provider feeds for Surge and Clash. Feed URLs are hidden in this list.</p></div>
+            <button data-edit="subscriptions" type="button" disabled><span data-icon="plus"></span><span data-i18n>Add subscription</span></button>
           </header>
-          <div id="subscriptions-list" class="table-wrap">Loading subscriptions…</div>
+          <div id="subscriptions-list" class="table-wrap"><p data-i18n>Loading subscriptions…</p></div>
         </section>
-        <footer class="next-step"><span data-icon="code"></span><p>After saving, run <code>npm run gen -- --all</code> from the repository root to generate both profiles.</p></footer>
+        <footer class="next-step"><span data-icon="file"></span><p data-i18n>Before replacing an existing configuration, the editor saves a copy in .backups/.</p></footer>
       </div>
     </main>
   </div>
   <dialog id="editor" aria-labelledby="editor-title">
     <form id="editor-form" method="dialog" novalidate autocomplete="off">
-      <header class="dialog-head"><div><h2 id="editor-title"></h2><p id="editor-description"></p></div><button id="close-editor" class="plain icon-only" type="button" aria-label="Close editor"><span data-icon="close"></span></button></header>
+      <header class="dialog-head"><div><h2 id="editor-title"></h2><p id="editor-description"></p></div><button id="close-editor" class="plain icon-only" type="button" aria-label="Close editor" data-i18n-label><span data-icon="close"></span></button></header>
       <div id="editor-fields" class="dialog-body"></div>
       <p id="editor-error" class="dialog-error" role="alert" hidden></p>
       <footer class="dialog-actions">
         <button id="remove" class="plain danger" type="button" hidden>Remove</button>
-        <button id="cancel" type="button">Cancel</button>
-        <button class="primary" type="submit">Apply changes</button>
+        <button id="cancel" type="button" data-i18n>Cancel</button>
+        <button class="primary" type="submit" data-i18n>Apply changes</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="generate-dialog" aria-labelledby="generate-title" aria-describedby="generate-description">
+    <form class="dialog-form" id="generate-form" method="dialog">
+      <header class="dialog-head">
+        <div><h2 id="generate-title" data-i18n>Generate profiles</h2><p id="generate-description" data-i18n>Build profiles from the configuration saved on disk.</p></div>
+        <button id="close-generate" class="plain icon-only" type="button" aria-label="Close generation options" data-i18n-label><span data-icon="close"></span></button>
+      </header>
+      <div class="dialog-body generation-body">
+        <fieldset class="option-group" id="profile-options">
+          <legend data-i18n>Profiles to generate</legend>
+          <label class="option-flag"><input type="checkbox" name="profile" value="macos" checked> Surge Mac</label>
+          <label class="option-flag"><input type="checkbox" name="profile" value="ios" checked> Surge iOS</label>
+          <label class="option-flag"><input type="checkbox" name="profile" value="clash" checked> Clash</label>
+        </fieldset>
+        <div>
+          <label class="option-flag"><input id="sync-icloud" type="checkbox" aria-describedby="sync-hint"><span data-i18n>Sync to iCloud</span></label>
+          <p id="sync-hint">Publish the selected Surge profiles to Surge’s iCloud Drive folder. Clash stays local.</p>
+        </div>
+        <p id="generate-status" role="status" hidden></p>
+      </div>
+      <p id="generate-error" class="dialog-error" role="alert" hidden></p>
+      <footer class="dialog-actions">
+        <button id="cancel-generate" type="button" data-i18n>Cancel</button>
+        <button id="submit-generate" class="primary" type="submit">Generate</button>
       </footer>
     </form>
   </dialog>
