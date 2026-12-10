@@ -1,11 +1,11 @@
 import { Icon, useLanguage } from '../../shared/ui.jsx'
-import { profileEntries } from './forms.mjs'
+import { profileEntries, vpsConnections } from './forms.mjs'
 
 const inventory = {
   vps: {
-    label: 'VPS nodes', description: 'Servers you manage, listed as proxy nodes in both profiles.', add: 'Add VPS node',
+    label: 'VPS nodes', description: 'Configured proxy connections for Surge and Clash.', add: 'Add VPS node',
     loading: 'Loading VPS nodes…', empty: 'No VPS nodes yet. Add a server to include it in your profiles.', unnamed: 'Unnamed VPS node',
-    columns: ['Name', 'Type', 'Address', 'Edit'],
+    columns: ['Name', 'Surge', 'Clash', 'Edit'],
   },
   subscriptions: {
     label: 'Subscriptions', description: 'Provider feeds for Surge and Clash. Feed URLs are hidden in this list.', add: 'Add subscription',
@@ -34,6 +34,12 @@ export function ProfileOverview({ fileState, workspace, edit }) {
 function RouteStop({ icon, name, help }) {
   return <div className="route-stop"><Icon name={icon} /><div><strong>{name}</strong><small>{help}</small></div></div>
 }
+function ConnectionCell({ connection }) {
+  const { t } = useLanguage()
+  if (!connection.enabled) return <td><small>{t('Not included')}</small></td>
+  return <td className="connection-cell"><span>{connection.protocol || t('Not set')}</span>
+    {connection.address && <small>{connection.address}</small>}</td>
+}
 function Inventory({ section, workspace: { config, busy }, edit }) {
   const { locale, t } = useLanguage()
   const copy = inventory[section]
@@ -51,12 +57,12 @@ function Inventory({ section, workspace: { config, busy }, edit }) {
         : <table aria-labelledby={`${section}-title`}><thead><tr>{copy.columns.map(label => <th key={label} scope="col">{t(label)}</th>)}</tr></thead>
           <tbody>{entries.map((entry, index) => {
             const name = typeof entry?.name === 'string' && entry.name || t(copy.unnamed)
-            const server = typeof entry?.server === 'string' ? entry.server : ''
-            const address = server.includes(':') && !server.startsWith('[') ? `[${server}]` : server
-            const endpoint = Number.isInteger(entry?.port) && address ? `${address}:${entry.port}` : address
             const feeds = [entry?.surge && 'Surge', entry?.clash && 'Clash'].filter(Boolean).join(' / ')
-            const type = typeof entry?.type === 'string' ? entry.type : ''
-            return <tr key={index}>{[name, ...(vps ? [type, endpoint] : [feeds])].map((value, column) => <td key={column}>{value || t('Not set')}</td>)}
+            const connections = vps ? vpsConnections(entry) : null
+            return <tr key={index}><td>{name}</td>{connections ? <>
+              <ConnectionCell connection={connections.surge} />
+              <ConnectionCell connection={connections.clash} />
+            </> : <td>{feeds || t('Not set')}</td>}
               <td><button type="button" aria-label={t('Edit {name}', { name })} disabled={busy} onClick={() => edit(section, index)}>{t('Edit')}</button></td>
             </tr>
           })}</tbody></table>}

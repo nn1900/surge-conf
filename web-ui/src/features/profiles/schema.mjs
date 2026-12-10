@@ -15,6 +15,12 @@ export const fields = {
       ['params', 'Proxy parameters', 'object', 'Used by Surge and Clash', { psk: 'text', password: 'text', version: 'number', reuse: 'boolean', tfo: 'boolean', 'udp-relay': 'boolean', 'encrypt-method': 'text', 'skip-cert-verify': 'boolean' }],
       ['clashParams', 'Clash overrides', 'object', 'Overrides proxy parameters in Clash', { udp: 'boolean', cipher: 'text', 'skip-cert-verify': 'boolean' }],
     ],
+    surgeOverrides: [
+      ['surgeType', 'Surge protocol', 'text', 'Leave blank to use the base protocol.', 'anytls'],
+      ['surgeServer', 'Surge server address', 'text', 'Leave blank to use the base address.'],
+      ['surgePort', 'Surge port', 'port', 'Leave blank to use the base port.'],
+      ['surgeParams', 'Surge proxy parameters', 'object', 'Replaces the shared proxy parameters in Surge.', { password: 'text', sni: 'text' }],
+    ],
   },
   subscriptions: {
     label: 'Subscriptions', single: 'subscription',
@@ -77,9 +83,9 @@ export function validateConfig(config) {
   for (const section of ['vps', 'subscriptions']) {
     if (!Object.hasOwn(config, section)) continue
     if (!Array.isArray(config[section])) return `${section} must be an array.`
-    const { basic, advanced } = fields[section]
+    const { basic, advanced, surgeOverrides = [] } = fields[section]
     for (const [i, item] of config[section].entries()) {
-      const error = checkFields(item, [...basic, ...advanced], `${section}[${i}]`)
+      const error = checkFields(item, [...basic, ...advanced, ...surgeOverrides.filter(([key]) => item?.[key] != null)], `${section}[${i}]`)
       if (error) return error
       if (section === 'subscriptions') {
         if ((item.surgeFilter ?? item.filter)?.includes(',')) return `${section}[${i}]: Surge filter cannot contain a comma. Set a comma-free Surge override.`

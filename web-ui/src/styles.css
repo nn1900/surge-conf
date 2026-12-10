@@ -96,8 +96,9 @@ td { border-top: 1px solid var(--line); }
 td:first-child { font-weight: 650; }
 td:last-child, th:last-child { text-align: right; width: 88px; }
 td button { min-height: 36px; white-space: nowrap; }
-#vps table th:nth-child(2) { width: 19%; }
-#vps table th:nth-child(3) { width: 40%; }
+#vps table th:nth-child(2), #vps table th:nth-child(3) { width: 32%; }
+.connection-cell span, .connection-cell small { display: block; }
+.connection-cell small { font-variant-numeric: tabular-nums; }
 #subscriptions table th:nth-child(2) { width: 44%; }
 .table-wrap > p { padding: 17px 15px; }
 .next-step { display: flex; gap: 9px; align-items: flex-start; margin-top: 26px; padding: 15px 0 0; border-top: 1px solid var(--line); color: var(--blue); font-size: .87rem; }
@@ -194,8 +195,7 @@ summary { cursor: pointer; font-weight: 640; padding: 5px 0; }
   .inventory { scroll-margin-top: 12px; }
   .section-head { align-items: flex-start; flex-wrap: wrap; }
   th, td { padding: 8px; font-size: .83rem; }
-  #vps table th:nth-child(2) { width: 66px; }
-  #vps table th:nth-child(3) { width: 39%; }
+  #vps table th:nth-child(2), #vps table th:nth-child(3) { width: 28%; }
   td:last-child, th:last-child { width: 59px; }
   td button { padding-inline: 7px; min-width: 42px; }
 }

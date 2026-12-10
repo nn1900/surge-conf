@@ -55,6 +55,9 @@ export function EntryDialog({ section, index, workspace: { config, stage }, clos
       <EntryFields definitions={schema.basic} prefix="edit" {...{ section, model, change, error }} />
       {!!schema.advanced?.length && <details><summary>{t('Advanced options')}</summary><div className="advanced-fields">
         <EntryFields definitions={schema.advanced} prefix="edit" {...{ section, model, change, error }} />
+        {schema.surgeOverrides && <fieldset className="option-group"><legend>{t('Surge overrides')}</legend><div className="settings-fields">
+          <EntryFields definitions={schema.surgeOverrides} prefix="edit" {...{ section, model, change, error }} />
+        </div></fieldset>}
       </div></details>}
     </>}
   </Modal>

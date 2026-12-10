@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { entryModel, optionRow, readEntry, readOptions, readSettings, settingsModel } from './src/features/profiles/forms.mjs'
+import { entryModel, optionRow, readEntry, readOptions, readSettings, settingsModel, vpsConnections } from './src/features/profiles/forms.mjs'
 
 const example = () => JSON.parse(readFileSync(new URL('../conf-gen.example.json', import.meta.url), 'utf8'))
 
@@ -14,6 +14,25 @@ test('entry and profile forms round-trip the example, including nested and custo
     for (const entry of config[section]) assert.deepEqual(readEntry(section, entryModel(section, entry)), entry)
   }
   assert.deepEqual(readSettings(settingsModel(config), config), config)
+})
+
+test('shows and edits the per-engine VPS endpoints without changing engine-specific credentials', () => {
+  const config = example()
+  const proxy = { ...config.vps[0], type: 'vless', port: 443, surgeType: 'anytls', surgeServer: '2001:db8::1', surgePort: 8443,
+    surgeParams: { password: 'example only', sni: 'test.example' }, clashOnly: true }
+  assert.deepEqual(vpsConnections(proxy), {
+    surge: { enabled: true, protocol: 'anytls', address: '[2001:db8::1]:8443' },
+    clash: { enabled: true, protocol: 'vless', address: `${proxy.server}:443` },
+  })
+  assert.equal(vpsConnections({ ...proxy, engines: ['surge'] }).clash.enabled, false)
+  const model = entryModel('vps', proxy)
+  assert.deepEqual(readEntry('vps', model), proxy)
+  model.input.surgePort = '8444'
+  assert.deepEqual(readEntry('vps', model), { ...proxy, surgePort: 8444 })
+  model.input.surgePort = ''
+  assert.equal(Object.hasOwn(readEntry('vps', model), 'surgePort'), false)
+  model.input.surgePort = '70000'
+  assert.throws(() => readEntry('vps', model), /65535/)
 })
 
 test('profile form merges legacy pins and protects existing VPS hop references', () => {

@@ -4,6 +4,17 @@ import { fields, fieldError, isObject } from './schema.mjs'
 let sequence = 0
 export const rowId = () => ++sequence
 export const profileEntries = (config, section) => Array.isArray(config?.[section]) ? config[section] : []
+export function vpsConnections(entry) {
+  const engines = entry?.engines ?? ['surge', 'clash']
+  const connection = (engine, protocol, server, port) => {
+    const host = typeof server === 'string' && server.includes(':') && !server.startsWith('[') ? `[${server}]` : server
+    return { enabled: Array.isArray(engines) && engines.includes(engine), protocol, address: host && Number.isInteger(port) ? `${host}:${port}` : host }
+  }
+  return {
+    surge: connection('surge', entry?.surgeType ?? entry?.type, entry?.surgeServer ?? entry?.server, entry?.surgePort ?? entry?.port),
+    clash: connection('clash', entry?.type, entry?.server, entry?.port),
+  }
+}
 export const optionKinds = { text: 'Text', number: 'Number', boolean: 'True / false', object: 'Object', list: 'List', null: 'Null' }
 export const secretKey = name => /(?:^|[-_])(?:psk|password|passwd|secret|token|key|uuid)(?:$|[-_])|(?:auth|private|api)key$/i.test(name)
 
@@ -47,11 +58,11 @@ export function readOptions(rows, title, list = false) {
   return list ? values : Object.fromEntries(entries)
 }
 
-const definitions = section => [...fields[section].basic, ...(fields[section].advanced ?? [])]
+const definitions = (section, home = false) => [...fields[section].basic, ...(fields[section].advanced ?? []), ...(home ? [] : fields[section].surgeOverrides ?? [])]
 export const fieldsFor = definitions
-export function entryModel(section, value = {}) {
+export function entryModel(section, value = {}, { home = false } = {}) {
   const original = isObject(value) ? value : {}
-  const input = Object.fromEntries(definitions(section).map(([key, , type]) => [key,
+  const input = Object.fromEntries(definitions(section, home).map(([key, , type]) => [key,
     type === 'object' ? optionRows(original[key]) : String(original[key] ?? ''),
   ]))
   return { original, input }
@@ -76,9 +87,9 @@ function readField(result, [key, title, type, hint], raw, id) {
   result[key] = value
 }
 
-export function readEntry(section, model, prefix = 'edit') {
+export function readEntry(section, model, prefix = 'edit', { home = false } = {}) {
   const result = { ...model.original }
-  for (const field of definitions(section)) {
+  for (const field of definitions(section, home)) {
     const [key, title, type] = field
     if (type === 'object') setObject(result, key, readOptions(model.input[key], title))
     else readField(result, field, model.input[key], `${prefix}-${key}`)
@@ -87,7 +98,7 @@ export function readEntry(section, model, prefix = 'edit') {
 }
 
 export function homeNodeModel(value) {
-  const original = entryModel('vps', value)
+  const original = entryModel('vps', value, { home: true })
   return { id: rowId(), ...original, engines: Array.isArray(value?.engines) ? value.engines : ['surge', 'clash'] }
 }
 
@@ -126,7 +137,7 @@ function readHome(model, config) {
   })
   result.via = via
   const nodes = model.nodes.map(entry => {
-    const output = readEntry('vps', entry, `home-node-${entry.id}`)
+    const output = readEntry('vps', entry, `home-node-${entry.id}`, { home: true })
     if (!entry.engines.some(engine => engine === 'surge' || engine === 'clash')) throw new FormProblem('Choose Surge, Clash, or both for this home node.', `engines-${entry.id}`)
     if (Object.hasOwn(output, 'engines') || entry.engines.length !== 2) output.engines = entry.engines
     return output
