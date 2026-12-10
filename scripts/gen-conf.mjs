@@ -523,6 +523,7 @@ const computed = {
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
   'vps.names': list(vps.map((v) => q(v.name))),
+  'vps.groupsMember': vps.map((v) => `, ${q(v.name)}`).join(''),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`

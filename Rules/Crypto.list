@@ -1,16 +1,43 @@
 # > Forum
 DOMAIN-SUFFIX,bitcointalk.org
 
+# > Bybit: web, API and WebSocket endpoints (including testnet and regions)
+# https://bybit-exchange.github.io/docs/v5/guide
+DOMAIN-SUFFIX,bybit.com
+DOMAIN-SUFFIX,bybit.eu
+DOMAIN-SUFFIX,bybit.ae
+DOMAIN-SUFFIX,bybit.id
+DOMAIN-SUFFIX,bybit.kz
+DOMAIN-SUFFIX,bybit.tr
+DOMAIN-SUFFIX,bybitgeorgia.ge
+DOMAIN-SUFFIX,bytick.com
+DOMAIN,bybit-exchange.github.io
+# Historical Hong Kong endpoint.
+DOMAIN-SUFFIX,byhkbit.com
+# Community-maintained routing aliases (v2fly/domain-list-community, data/bybit).
+DOMAIN-SUFFIX,byabcde.com
+DOMAIN-SUFFIX,byapis.com
+DOMAIN-SUFFIX,byapps.net
+DOMAIN-SUFFIX,bybdc6.com
+DOMAIN-SUFFIX,bybit.biz
+DOMAIN-SUFFIX,bycbe.com
+DOMAIN-SUFFIX,bycsi.com
+DOMAIN-SUFFIX,byd3c3.com
+DOMAIN-SUFFIX,bymj.io
+DOMAIN-KEYWORD,bybit
+
 # > Exchange
 DOMAIN-SUFFIX,aex.com
+DOMAIN-SUFFIX,bitget.com
+DOMAIN-SUFFIX,crypto.com
+DOMAIN-SUFFIX,htx.com
+DOMAIN-SUFFIX,upbit.com
 DOMAIN-SUFFIX,bibox.com
 DOMAIN-SUFFIX,bitfinex.com
 DOMAIN-SUFFIX,bithumb.com
 DOMAIN-SUFFIX,bitmex.com
 DOMAIN-SUFFIX,bitstamp.net
 DOMAIN-SUFFIX,bittrex.com
-DOMAIN-SUFFIX,bybit.com
-DOMAIN-SUFFIX,bybit.eu
 DOMAIN-SUFFIX,coinbase.com
 DOMAIN-SUFFIX,coincheck.com
 DOMAIN-SUFFIX,coinone.co.kr
@@ -264,7 +291,11 @@ DOMAIN-SUFFIX,lightning.community
 DOMAIN-SUFFIX,acinq.co
 DOMAIN-SUFFIX,1ml.com
 
-# > Token
+# > Wallets
+DOMAIN-SUFFIX,ledger.com
+DOMAIN-SUFFIX,trezor.io
+DOMAIN-SUFFIX,walletconnect.com
+DOMAIN-SUFFIX,walletconnect.network
 DOMAIN-SUFFIX,tokenpocket.pro
 DOMAIN-SUFFIX,token.im
 DOMAIN-SUFFIX,phantom.app

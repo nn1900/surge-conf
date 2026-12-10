@@ -194,6 +194,10 @@ proxy-groups:
     type: select
     proxies: ["DIRECT"{{macminitw.clashMember}}, "Proxy", {{vps.names}}{{subscriptions.groupsMember}}]
 
+  - name: "Crypto"
+    type: select
+    proxies: ["DIRECT", "Proxy"{{vps.groupsMember}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+
   - name: "Domestic"
     type: select
     proxies: ["DIRECT", "Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
@@ -616,13 +620,10 @@ rule-providers:
     interval: 86400
     proxy: DIRECT
   Crypto:
-    type: http
+    type: inline
     behavior: classical
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Crypto.yaml"
-    path: ./ruleset/Crypto.yaml
-    interval: 86400
-    proxy: DIRECT
+    payload:
+{{clashPayload.Crypto}}
   Discord:
     type: http
     behavior: classical
@@ -787,6 +788,7 @@ rules:
   - RULE-SET,AdBlock,AdBlock
 
   - RULE-SET,Special,Apple
+  - RULE-SET,Crypto,Crypto
 
   - RULE-SET,Media_Netflix,Streaming
 
@@ -840,8 +842,6 @@ rules:
   - RULE-SET,Media_Apple_Music,Apple
   - RULE-SET,Media_Apple_News,Apple
   - RULE-SET,Media_Apple_TV,Streaming
-
-  - RULE-SET,Crypto,Finance
 
   - RULE-SET,Discord,Proxy
 

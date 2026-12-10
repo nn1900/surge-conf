@@ -249,6 +249,26 @@ test('renders the selected profiles from the saved revision and honors outDir', 
   assert.equal((await generate({ ...options, profiles: ['clash'], sync: true })).status, 422)
   assert.deepEqual(await (await generate(options)).json(), { profiles: options.profiles, synced: false })
   assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-Macos.conf', 'Surge-iOS.conf'].sort())
+  const surge = await readFile(join(config.outDir, 'Shared.ini'), 'utf8')
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  assert.match(surge, /^Crypto = select, Direct, Proxy, "My VPS 1"/m)
+  assert.match(surge, /^RULE-SET,Rules\/Crypto\.list,Crypto,extended-matching$/m)
+  assert.match(surge, /^RULE-SET,Rules\/PayPal\.list,Finance,extended-matching$/m)
+  assert.match(clash, /name: "Crypto"\n    type: select\n    proxies: \["DIRECT", "Proxy", "My VPS 1"/)
+  assert.match(clash, /Crypto:\n    type: inline\n    behavior: classical\n    payload:/)
+  const crypto = await readFile(new URL('../Rules/Crypto.list', import.meta.url), 'utf8')
+  for (const domain of [
+    'bybit.com', 'bybit.eu', 'bytick.com', 'bybitgeorgia.ge', 'byapps.net', 'bybit.biz', 'byd3c3.com',
+    'byabcde.com', 'byapis.com', 'bybdc6.com', 'bycbe.com', 'bycsi.com', 'bymj.io', 'byhkbit.com',
+  ]) {
+    assert.ok(crypto.split('\n').includes(`DOMAIN-SUFFIX,${domain}`))
+    assert.ok(clash.includes(`"DOMAIN-SUFFIX,${domain}"`))
+  }
+  assert.ok(crypto.split('\n').includes('DOMAIN-KEYWORD,bybit'))
+  assert.ok(clash.includes('"DOMAIN-KEYWORD,bybit"'))
+  assert.match(clash, /^  - RULE-SET,Crypto,Crypto$/m)
+  assert.match(clash, /^  - RULE-SET,PayPal,Finance$/m)
+  assert.doesNotMatch(clash, /RULE-SET,Crypto,Finance/)
 
   config.outDir = join(directory, 'ios-and-clash')
   await writeFile(configPath, JSON.stringify(config))

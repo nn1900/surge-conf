@@ -4,8 +4,8 @@ Surge profiles for macOS and iOS plus a matching Clash/mihomo profile, all
 generated from templates so no credential is ever committed. The dler-io rule
 sets are vendored for Surge; the Clash profile pulls the same lists remotely.
 The per-vendor AI lists (`Rules/Anthropic.list`, `OpenAI.list`, `Gemini.list`)
-the Google lists (`Google.list`, `Google_Shared.list`) and `Meta.list` are
-maintained here instead, and the Clash profile inlines them at generation.
+the Google lists (`Google.list`, `Google_Shared.list`), `Meta.list`, and
+`Crypto.list` are maintained here instead and inlined into the Clash profile.
 `Rules/GeolocationCN.list` is a snapshot of v2fly `geosite:cn`, matched to
 `Domestic` ahead of the dler-io list.
 
@@ -112,6 +112,13 @@ The table lists the script and its flags; prefix them as above.
 | `sync --with-macos` | publish the macOS profile alongside it |
 
 Every script takes `--help`.
+
+### Crypto routing
+
+Surge and Clash use the same `Rules/Crypto.list` for exchanges, wallets, and
+other listed crypto services. The **Crypto** group includes Bybit’s main,
+regional, API, and testnet domains. It defaults to Direct; select another exit
+in your client without changing **Finance**, which still handles PayPal.
 
 ## How rendering works
 
