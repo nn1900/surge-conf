@@ -226,8 +226,11 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   // clashOnly: Clash does not understand the Surge parameter names, so it
   // gets clashParams alone. Otherwise Clash inherits params and overrides them.
   const clashParams = v.clashOnly ? { ...(v.clashParams ?? {}) } : { ...base, ...(v.clashParams ?? {}) }
-  // relay:false dials the server directly. The default chains through Relay.
-  const relay = v.relay === false ? [] : [`underlying-proxy=${relayGroup}`]
+  // Nodes themselves dial directly. Surge chains a whole group with its
+  // underlying-proxy parameter. mihomo rejects dialer-proxy on a group, so
+  // Clash gets a second proxy, "<name> (via Relay)", used only by the groups
+  // that should follow the Relay selection.
+  const viaName = `${name} (via ${relayGroup})`
   const surgeLine = (nm, extra = []) =>
     `${nm} = ${[surgeType, surgeServer, surgePort, ...surgeParams(surgeBase), ...extra].join(', ')}`
 
@@ -243,10 +246,12 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   return {
     ...v,
     name,
+    viaName,
     aiOnly: v.aiOnly === true,
     engines,
-    surge: engines.includes('surge') ? surgeLine(name, relay) : '',
-    clash: engines.includes('clash') ? clashBlock(name, v.relay === false ? {} : { 'dialer-proxy': relayGroup }) : '',
+    surge: engines.includes('surge') ? surgeLine(name) : '',
+    clash: engines.includes('clash') ? clashBlock(name) : '',
+    clashVia: engines.includes('clash') ? clashBlock(viaName, { 'dialer-proxy': relayGroup }) : '',
   }
 })
 
@@ -546,10 +551,14 @@ const computed = {
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
   // aiOnly nodes stay out of vps.names. Templates add them with ai.*NamesLead.
+  // clashViaNames are the same exits chained through Relay, for groups that
+  // should follow the Relay selection. mihomo cannot set that on the group.
   'vps.names': list(vps.filter((v) => !v.aiOnly).map((v) => q(v.name))),
+  'vps.clashViaNames': list(vps.filter((v) => !v.aiOnly && v.engines.includes('clash')).map((v) => q(v.viaName))),
   'vps.groupsMember': vps.filter((v) => !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
   'ai.surgeNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
   'ai.clashNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
+  'ai.clashViaLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.viaName)}, `).join(''),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`
@@ -594,6 +603,7 @@ const lists = {
   vps,
   vpsSurge: vps.filter((v) => v.engines.includes('surge')),
   vpsClash: vps.filter((v) => v.engines.includes('clash')),
+  vpsClashVia: vps.filter((v) => v.engines.includes('clash')),
   subscriptions: subs,
   macminitw: mm?.surgeNodes ?? [],
   macminitwClash: mm?.clashNodes ?? [],
