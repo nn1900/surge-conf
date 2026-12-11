@@ -159,11 +159,11 @@ proxy-groups:
     icon: "https://raw.githubusercontent.com/webrtc/samples/gh-pages/src/images/webrtc-icon-192x192.png"
     proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, {{ai.clashNamesLead}}"REJECT"]
 
-  # Cloudflare's global network. China names stay on Domestic. No DIRECT.
+  # Cloudflare's global network. China names stay on Domestic.
   # The residential exit is selectable here; Proxy stays the default.
   - name: "Cloudflare 👑"
     type: select
-    proxies: ["Proxy", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", "DIRECT", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "OpenAI"
     type: select
@@ -183,13 +183,13 @@ proxy-groups:
   # sign-in, Pay and the shared CDNs leave from one IP. No DIRECT: blocked here.
   - name: "Google"
     type: select
-    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   # Facebook, Instagram, WhatsApp, Messenger, Threads, Quest and Meta AI, so one
   # account's apps leave from one IP. No DIRECT: blocked here.
   - name: "Meta"
     type: select
-    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "Streaming"
     type: select
