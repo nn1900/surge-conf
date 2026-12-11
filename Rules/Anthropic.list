@@ -28,6 +28,8 @@ DOMAIN-SUFFIX,yoti.com
 DOMAIN,maps.googleapis.com
 
 # > Shared with other AI vendors (OpenAI uses these too)
+# Anthropic's own Sentry project. The keyword below still catches other hosts.
+DOMAIN,o1158394.ingest.us.sentry.io
 DOMAIN-KEYWORD,sentry
 DOMAIN-KEYWORD,datadog
 DOMAIN-KEYWORD,sift
