@@ -37,6 +37,8 @@ DOMAIN-SUFFIX,intercom.io
 DOMAIN-SUFFIX,intercomcdn.com
 DOMAIN-SUFFIX,statsig.com
 DOMAIN-SUFFIX,statsigapi.net
+# Claude feature flags and experiments. Covers cdn.growthbook.io.
+DOMAIN-SUFFIX,growthbook.io
 DOMAIN,js.stripe.com
 DOMAIN-SUFFIX,r.stripe.com
 DOMAIN,challenges.cloudflare.com
