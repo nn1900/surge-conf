@@ -106,10 +106,6 @@ proxies:
 {{clash}}
 
 {{/vpsClash}}
-{{#vpsClashVia}}
-{{clashVia}}
-
-{{/vpsClashVia}}
 {{#macminitwClash}}
 {{clash}}
 
@@ -132,11 +128,12 @@ proxy-groups:
 {{clashGroup}}
 {{/subscriptions}}
 
-  # The only place the entry hop is chosen. DIRECT reaches the exit proxy
+  # Each VPS proxy uses this group as its dialer. DIRECT reaches that VPS
   # itself; a subscription node carries the connection to it.
   - name: "{{relayGroup}}"
     type: select
     proxies: ["DIRECT"]
+    icon: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/High%20voltage/3D/high_voltage_3d.png"
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 
 {{macminitw.clashGroups}}
@@ -152,46 +149,47 @@ proxy-groups:
 
   # One group per AI vendor so each can keep its own exit; AI Suite takes the rest.
   # ai.namesLead is the direct residential exit, first so a fresh profile uses it.
-  - name: "Anthropic"
+  - name: "Anthropic 👑"
     type: select
-    proxies: [{{ai.clashViaLead}}{{vps.clashViaNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+
+  # STUN only. No DIRECT. The residential nodes are selectable; they do not carry UDP.
+  - name: "WebRTC 👑"
+    type: select
+    icon: "https://raw.githubusercontent.com/webrtc/samples/gh-pages/src/images/webrtc-icon-192x192.png"
+    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, {{ai.clashNamesLead}}"REJECT"]
+
+  # Cloudflare's global network. China names stay on Domestic. No DIRECT.
+  # The residential exit is selectable here; Proxy stays the default.
+  - name: "Cloudflare 👑"
+    type: select
+    proxies: ["Proxy", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "OpenAI"
     type: select
-    proxies: [{{ai.clashViaLead}}{{vps.clashViaNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "Gemini"
     type: select
-    proxies: [{{ai.clashViaLead}}{{vps.clashViaNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "AI Suite"
     type: select
-    proxies: [{{ai.clashViaLead}}{{vps.clashViaNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
-
-  # STUN only. No DIRECT. The residential nodes are selectable; they do not carry UDP.
-  - name: "WebRTC"
-    type: select
-    proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, {{ai.clashNamesLead}}"REJECT"]
+    proxies: [{{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   # Every routing group offers the connectivity providers after its usual
-  # default: VPSes, Taiwan Home, and each subscription as one group entry.
+  # default: VPSes, Home, and each subscription as one group entry.
   # All Google services but YouTube (Streaming) and Google's AI (Gemini), so
   # sign-in, Pay and the shared CDNs leave from one IP. No DIRECT: blocked here.
   - name: "Google"
     type: select
-    proxies: ["Proxy", {{vps.clashViaNames}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   # Facebook, Instagram, WhatsApp, Messenger, Threads, Quest and Meta AI, so one
   # account's apps leave from one IP. No DIRECT: blocked here.
   - name: "Meta"
     type: select
     proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
-
-  # Cloudflare's global network. China names stay on Domestic. No DIRECT.
-  # The residential exit is selectable here; Proxy stays the default.
-  - name: "Cloudflare"
-    type: select
-    proxies: ["Proxy", {{ai.clashNamesLead}}{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "Streaming"
     type: select
@@ -795,16 +793,16 @@ rules:
   # Resolve AI destinations at the selected remote proxy, before IP-based rules.
   # Vendor lists come first; the upstream AI_Suite list still names their hosts
   # but only catches what they leave.
-  - RULE-SET,Anthropic,Anthropic
+  - RULE-SET,Anthropic,Anthropic 👑
   - RULE-SET,OpenAI,OpenAI
   - RULE-SET,Gemini,Gemini
   # NTP is UDP. The residential AI exit does not carry it, so it stays on Proxy.
   - GEOSITE,category-ntp,Proxy
   - DST-PORT,123,Proxy
   # Google STUN is port 19302; Cloudflare and most other STUN use 3478.
-  - DOMAIN-KEYWORD,stun,WebRTC
-  - DST-PORT,19302,WebRTC
-  - DST-PORT,3478,WebRTC
+  - DOMAIN-KEYWORD,stun,WebRTC 👑
+  - DST-PORT,19302,WebRTC 👑
+  - DST-PORT,3478,WebRTC 👑
   - RULE-SET,Google_Shared,Google
   # Before AI_Suite, which names meta.ai and meta.com too.
   - RULE-SET,Meta,Meta
@@ -898,7 +896,7 @@ rules:
   - RULE-SET,miHoYo,Domestic
 
   # Before Proxy, which also names cloudflare.com. China names stay on Domestic.
-  - RULE-SET,Cloudflare,Cloudflare
+  - RULE-SET,Cloudflare,Cloudflare 👑
   - RULE-SET,Proxy,Proxy
 
   # Domestic hosts the provider lacks; see Shared.base.ini.
@@ -1046,7 +1044,7 @@ rules:
   # v2fly geosite:cn. See Shared.base.ini.
   - RULE-SET,GeolocationCN,Domestic
   - RULE-SET,Domestic,Domestic
-  - RULE-SET,Cloudflare,Cloudflare,no-resolve
+  - RULE-SET,Cloudflare,Cloudflare 👑,no-resolve
   - RULE-SET,LAN,DIRECT,no-resolve
   - RULE-SET,Domestic_IPs,Domestic,no-resolve
   - RULE-SET,ASN_China,Domestic,no-resolve

@@ -226,11 +226,10 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   // clashOnly: Clash does not understand the Surge parameter names, so it
   // gets clashParams alone. Otherwise Clash inherits params and overrides them.
   const clashParams = v.clashOnly ? { ...(v.clashParams ?? {}) } : { ...base, ...(v.clashParams ?? {}) }
-  // Nodes themselves dial directly. Surge chains a whole group with its
-  // underlying-proxy parameter. mihomo rejects dialer-proxy on a group, so
-  // Clash gets a second proxy, "<name> (via Relay)", used only by the groups
-  // that should follow the Relay selection.
-  const viaName = `${name} (via ${relayGroup})`
+  // relay:false dials the server directly. Every other policy carries
+  // underlying-proxy / dialer-proxy itself, so the name stays unchanged and
+  // the Relay group is the only place the hop is chosen.
+  const relayOff = v.relay === false
   const surgeLine = (nm, extra = []) =>
     `${nm} = ${[surgeType, surgeServer, surgePort, ...surgeParams(surgeBase), ...extra].join(', ')}`
 
@@ -246,12 +245,10 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   return {
     ...v,
     name,
-    viaName,
     aiOnly: v.aiOnly === true,
     engines,
-    surge: engines.includes('surge') ? surgeLine(name) : '',
-    clash: engines.includes('clash') ? clashBlock(name) : '',
-    clashVia: engines.includes('clash') ? clashBlock(viaName, { 'dialer-proxy': relayGroup }) : '',
+    surge: engines.includes('surge') ? surgeLine(name, relayOff ? [] : [`underlying-proxy=${relayGroup}`]) : '',
+    clash: engines.includes('clash') ? clashBlock(name, relayOff ? {} : { 'dialer-proxy': relayGroup }) : '',
   }
 })
 
@@ -306,13 +303,15 @@ const subs = (cfg.subscriptions ?? []).map((s, i) => {
     ...surgeParams(s.surgeParams),
     // Hidden when a filtered group stands in for it in the menu.
     ...(hasFilter ? ['hidden=true'] : []),
+    ...(!hasFilter && s.icon ? [`icon-url=${s.icon}`] : []),
   ].join(', ')
 
   // Emitted raw: Surge's format is not JSON, so escaping the backslashes would
   // make the regex look for a literal one.
   const surgeNodesGroup = hasFilter
     ? [`${name} = select`, `include-other-group="${rawName}"`,
-       `policy-regex-filter=${surgeFilter}`].join(', ')
+       `policy-regex-filter=${surgeFilter}`,
+       ...(s.icon ? [`icon-url=${s.icon}`] : [])].join(', ')
     : ''
 
   // What the routing groups point at: always the group named <name>.
@@ -343,6 +342,7 @@ const subs = (cfg.subscriptions ?? []).map((s, i) => {
   // Named like the Surge group the routing groups point at, and filtered the
   // same way, so both engines show one entry per subscription in each menu.
   const clashGroup = [`  - name: "${includeName}"`, `    type: select`, `    use: [${key}]`,
+    ...(s.icon ? [`    icon: ${JSON.stringify(s.icon)}`] : []),
     ...(clashFilter ? [`    filter: ${JSON.stringify(clashFilter)}`] : [])].join('\n')
 
   return { ...s, name, key, prefix, clashFilter, surgeGroup, surgeNodesGroup,
@@ -440,8 +440,8 @@ const mm = (() => {
          ...(ts.dnsServer ? [`dns-server = ${[].concat(ts.dnsServer).join(', ')}`] : [])].join('\n')
       : '',
     surgeGroups: [
-      `${via} = select, ${list(hops.map(hopRef))}`,
-      `${group} = select, ${list(surgeMembers)}`,
+      `${via} = select, ${list(hops.map(hopRef))}${m.via?.icon ? `, icon-url=${m.via.icon}` : ''}`,
+      `${group} = select, ${list(surgeMembers)}${m.icon ? `, icon-url=${m.icon}` : ''}`,
     ].join('\n'),
     surgeMember: `, ${q(group)}`,
     surgeMemberLead: `${q(group)}, `,
@@ -464,8 +464,12 @@ const mm = (() => {
       : '',
     clashGroups: clashMembers.length
       ? [
-          `  - name: "${via}"`, `    type: select`, `    proxies: [${list(hops.map(q))}]`, '',
-          `  - name: "${group}"`, `    type: select`, `    proxies: [${list(clashMembers)}]`, '',
+          `  - name: "${via}"`, `    type: select`, `    proxies: [${list(hops.map(q))}]`,
+          ...(m.via?.icon ? [`    icon: ${JSON.stringify(m.via.icon)}`] : []),
+          '',
+          `  - name: "${group}"`, `    type: select`, `    proxies: [${list(clashMembers)}]`,
+          ...(m.icon ? [`    icon: ${JSON.stringify(m.icon)}`] : []),
+          '',
         ].join('\n')
       : '',
     clashMember: clashMembers.length ? `, ${q(group)}` : '',
@@ -551,14 +555,10 @@ const computed = {
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
   // aiOnly nodes stay out of vps.names. Templates add them with ai.*NamesLead.
-  // clashViaNames are the same exits chained through Relay, for groups that
-  // should follow the Relay selection. mihomo cannot set that on the group.
   'vps.names': list(vps.filter((v) => !v.aiOnly).map((v) => q(v.name))),
-  'vps.clashViaNames': list(vps.filter((v) => !v.aiOnly && v.engines.includes('clash')).map((v) => q(v.viaName))),
   'vps.groupsMember': vps.filter((v) => !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
   'ai.surgeNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
   'ai.clashNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
-  'ai.clashViaLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.viaName)}, `).join(''),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`
@@ -603,7 +603,6 @@ const lists = {
   vps,
   vpsSurge: vps.filter((v) => v.engines.includes('surge')),
   vpsClash: vps.filter((v) => v.engines.includes('clash')),
-  vpsClashVia: vps.filter((v) => v.engines.includes('clash')),
   subscriptions: subs,
   macminitw: mm?.surgeNodes ?? [],
   macminitwClash: mm?.clashNodes ?? [],
