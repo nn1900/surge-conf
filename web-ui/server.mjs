@@ -95,7 +95,7 @@ async function generateProfiles(configPath, config, profiles, sync) {
     const macos = profiles.includes('macos')
     const syncFlags = macos && ios ? ['--with-macos'] : [macos ? '--macos-only' : '--no-macos', '--keep-other-profile']
     try {
-      await exec('bash', ['scripts/sync-icloud.sh', ...syncFlags], { ...options, env: { ...process.env, SURGE_CONF_DIR: outDir } })
+      await exec('bash', ['scripts/sync-icloud.sh', ...syncFlags], { ...options, env: { ...process.env, SURGE_CONF_DIR: outDir, SURGE_CONF_GEN: configPath } })
     } catch (error) {
       const reason = error.stderr?.includes('Surge iCloud folder not found')
         ? 'Turn on iCloud Drive profile sync in Surge and try again.'

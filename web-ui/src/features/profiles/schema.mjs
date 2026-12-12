@@ -93,6 +93,12 @@ export function validateConfig(config) {
       }
     }
   }
+  if (Object.hasOwn(config, 'syncMacos')) {
+    const hosts = config.syncMacos
+    if (!Array.isArray(hosts) || hosts.some(host => typeof host !== 'string' || !/^[A-Za-z0-9_.-]+$/.test(host))) {
+      return 'syncMacos must be an array of SSH host aliases.'
+    }
+  }
   for (const key of ['forbid', 'forbidAllow']) {
     if (!Object.hasOwn(config, key)) continue
     if (!Array.isArray(config[key]) || config[key].some(item => typeof item !== 'string')) return `${key} must be an array of strings.`

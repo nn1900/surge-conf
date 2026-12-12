@@ -43,6 +43,11 @@ Environment
   SURGE_ICLOUD_DIR   container path
   SURGE_ICLOUD_SUBDIR  subdirectory within it   (default: surge-conf)
   SURGE_SYNC_MACOS   set to 1 to publish Surge-Macos.conf by default
+  SURGE_CONF_GEN     config with syncMacos host aliases (default: conf-gen.json)
+
+  conf-gen.json syncMacos is a list of SSH Host aliases. Each sync also copies
+  the generated profile tree to ~/Library/Application Support/Surge/Profiles/<repo>/
+  on those Macs. An empty list syncs iCloud only.
 
 USAGE
 }
@@ -147,3 +152,48 @@ rsync -rlt --no-perms --no-owner --no-group \
   "$STAGE/" "$DEST/"
 
 echo "synced -> $DEST${WITH_MACOS:+$([ "$WITH_MACOS" = 1 ] && echo '  (including Surge-Macos.conf)')}"
+
+# Other Macs listed in conf-gen.json. Surge Mac reads nested Rules/, so this is
+# the generated tree itself, not the flattened iCloud copy above.
+CONF_GEN="${SURGE_CONF_GEN:-$SRC/conf-gen.json}"
+if [ -f "$CONF_GEN" ]; then
+  HOSTS_FILE="$(mktemp)"
+  if ! node --input-type=module -e '
+    import { readFileSync } from "node:fs"
+    const cfg = JSON.parse(readFileSync(process.argv[1], "utf8"))
+    const list = cfg.syncMacos ?? []
+    if (!Array.isArray(list)) {
+      console.error("error: syncMacos must be an array of SSH host aliases")
+      process.exit(1)
+    }
+    for (const host of list) {
+      if (typeof host !== "string" || !/^[A-Za-z0-9_.-]+$/.test(host)) {
+        console.error("error: syncMacos must be an array of SSH host aliases")
+        process.exit(1)
+      }
+      console.log(host)
+    }
+  ' "$CONF_GEN" > "$HOSTS_FILE"; then
+    rm -f "$HOSTS_FILE"
+    exit 1
+  fi
+  MAC_HOSTS=()
+  while IFS= read -r host; do
+    [ -n "$host" ] && MAC_HOSTS+=("$host")
+  done < "$HOSTS_FILE"
+  rm -f "$HOSTS_FILE"
+
+  LINK_NAME="${SURGE_LINK_NAME:-$(basename "$SRC")}"
+  REMOTE_DIR="Library/Application Support/Surge/Profiles/${LINK_NAME}"
+  for host in ${MAC_HOSTS[@]+"${MAC_HOSTS[@]}"}; do
+    if [ "$DRY" != "1" ]; then
+      ssh -o BatchMode=yes "$host" "mkdir -p '${REMOTE_DIR}'"
+    fi
+    rsync -rltL --no-perms --no-owner --no-group \
+      --delete --exclude '.*' \
+      ${RSYNC_ARGS[@]+"${RSYNC_ARGS[@]}"} \
+      "$CONF/" \
+      "${host}:'${REMOTE_DIR}/'"
+    echo "synced -> ${host}:${REMOTE_DIR}/"
+  done
+fi

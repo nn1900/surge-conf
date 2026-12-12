@@ -16,6 +16,13 @@
   "$comment_output": "Where rendered profiles are written. --out overrides it. Default: .conf",
   "outDir": ".conf",
 
+  "$comment_syncMacos": [
+    "SSH Host aliases of other Macs running Surge. On every sync, the generated",
+    "profile tree is also copied to ~/Library/Application Support/Surge/Profiles/<repo>/",
+    "on each of them. Omit the key, or leave the list empty, until you have a host."
+  ],
+  "syncMacos": [],
+
   "$comment_relay": [
     "Every vps is chained through <relayGroup>, via underlying-proxy in Surge",
     "and dialer-proxy in Clash. The group lists Direct plus the subscription",
