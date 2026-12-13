@@ -11,6 +11,9 @@ export const fields = {
       ['server', 'Server address', 'text', 'Required', 'host.example.com'],
       ['port', 'Port', 'port', 'Required', '443'],
     ],
+    routing: [
+      ['relayOnly', 'Relay only', 'boolean', 'Use this node in the Relay group, not as an exit.'],
+    ],
     advanced: [
       ['params', 'Proxy parameters', 'object', 'Used by Surge and Clash', { psk: 'text', password: 'text', version: 'number', reuse: 'boolean', tfo: 'boolean', 'udp-relay': 'boolean', 'encrypt-method': 'text', 'skip-cert-verify': 'boolean' }],
       ['clashParams', 'Clash overrides', 'object', 'Overrides proxy parameters in Clash', { udp: 'boolean', cipher: 'text', 'skip-cert-verify': 'boolean' }],
@@ -56,6 +59,7 @@ export const fields = {
 
 export function fieldError(value, type) {
   if (type === 'object') return isObject(value) ? '' : 'must be a JSON object.'
+  if (type === 'boolean') return typeof value === 'boolean' ? '' : 'must be a boolean.'
   if (type === 'port') return Number.isInteger(value) && value >= 1 && value <= 65535 ? '' : 'must be an integer from 1 to 65535.'
   if (type === 'positive') return Number.isSafeInteger(value) && value > 0 ? '' : 'must be a positive integer.'
   if (type === 'suffix') return typeof value === 'string' && !/[\r\n]/.test(value) ? '' : 'must be text on one line.'
@@ -83,13 +87,10 @@ export function validateConfig(config) {
   for (const section of ['vps', 'subscriptions']) {
     if (!Object.hasOwn(config, section)) continue
     if (!Array.isArray(config[section])) return `${section} must be an array.`
-    const { basic, advanced, surgeOverrides = [] } = fields[section]
+    const { basic, advanced, routing = [], surgeOverrides = [] } = fields[section]
     for (const [i, item] of config[section].entries()) {
-      const error = checkFields(item, [...basic, ...advanced, ...surgeOverrides.filter(([key]) => item?.[key] != null)], `${section}[${i}]`)
+      const error = checkFields(item, [...basic, ...routing, ...advanced, ...surgeOverrides.filter(([key]) => item?.[key] != null)], `${section}[${i}]`)
       if (error) return error
-      if (section === 'vps' && Object.hasOwn(item, 'relayOnly') && typeof item.relayOnly !== 'boolean') {
-        return `vps[${i}].relayOnly must be a boolean.`
-      }
       if (section === 'subscriptions') {
         if ((item.surgeFilter ?? item.filter)?.includes(',')) return `${section}[${i}]: Surge filter cannot contain a comma. Set a comma-free Surge override.`
         if ((item.clashFilter ?? item.filter)?.includes('`')) return `${section}[${i}]: Clash filter cannot contain a backtick. Set a backtick-free Clash override.`

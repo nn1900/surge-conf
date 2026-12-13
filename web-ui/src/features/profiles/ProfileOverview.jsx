@@ -23,7 +23,7 @@ export function ProfileOverview({ fileState, workspace, edit }) {
     <div className="route" aria-label={t('Configuration flow')}>
       <RouteStop icon="feed" name={t('Subscriptions')} help={t('Optional relay hops')} />
       <span className="route-link" aria-hidden="true" />
-      <RouteStop icon="route" name={workspace.config?.relayGroup ?? 'Relay'} help={t('Direct or subscription hop')} />
+      <RouteStop icon="route" name={workspace.config?.relayGroup ?? 'Relay'} help={t('Direct, subscription, or relay VPS')} />
       <span className="route-link" aria-hidden="true" />
       <RouteStop icon="server" name={t('VPS nodes')} help={t('Configured exits')} />
     </div>
@@ -59,7 +59,7 @@ function Inventory({ section, workspace: { config, busy }, edit }) {
             const name = typeof entry?.name === 'string' && entry.name || t(copy.unnamed)
             const feeds = [entry?.surge && 'Surge', entry?.clash && 'Clash'].filter(Boolean).join(' / ')
             const connections = vps ? vpsConnections(entry) : null
-            return <tr key={index}><td>{name}</td>{connections ? <>
+            return <tr key={index}><td>{name}{vps && entry?.relayOnly === true && <small className="relay-label">{t('Relay only')}</small>}</td>{connections ? <>
               <ConnectionCell connection={connections.surge} />
               <ConnectionCell connection={connections.clash} />
             </> : <td>{feeds || t('Not set')}</td>}

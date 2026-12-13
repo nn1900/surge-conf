@@ -52,7 +52,7 @@ export function EntryDialog({ section, index, workspace: { config, stage }, clos
     {isJSON ? <div className="field"><label htmlFor="edit-json">{t('Configuration JSON')}</label>
       <textarea id="edit-json" className="raw-json" value={json} spellCheck={false} aria-invalid={!!error || undefined} onChange={event => setJson(event.target.value)} />
     </div> : <>
-      <EntryFields definitions={schema.basic} prefix="edit" {...{ section, model, change, error }} />
+      <EntryFields definitions={[...schema.basic, ...(schema.routing ?? [])]} prefix="edit" {...{ section, model, change, error }} />
       {!!schema.advanced?.length && <details><summary>{t('Advanced options')}</summary><div className="advanced-fields">
         <EntryFields definitions={schema.advanced} prefix="edit" {...{ section, model, change, error }} />
         {schema.surgeOverrides && <fieldset className="option-group"><legend>{t('Surge overrides')}</legend><div className="settings-fields">

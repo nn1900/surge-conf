@@ -94,6 +94,7 @@ th, td { padding: 10px 14px; text-align: left; overflow-wrap: anywhere; }
 th { font-size: .82rem; font-weight: 640; color: var(--muted); background: #f9fbfd; }
 td { border-top: 1px solid var(--line); }
 td:first-child { font-weight: 650; }
+.relay-label { display: block; color: var(--blue); font-weight: 600; }
 td:last-child, th:last-child { text-align: right; width: 88px; }
 td button { min-height: 36px; white-space: nowrap; }
 #vps table th:nth-child(2), #vps table th:nth-child(3) { width: 32%; }

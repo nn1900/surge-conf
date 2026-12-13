@@ -58,12 +58,15 @@ export function readOptions(rows, title, list = false) {
   return list ? values : Object.fromEntries(entries)
 }
 
-const definitions = (section, home = false) => [...fields[section].basic, ...(fields[section].advanced ?? []), ...(home ? [] : fields[section].surgeOverrides ?? [])]
+const definitions = (section, home = false) => {
+  const { basic, advanced = [], routing = [], surgeOverrides = [] } = fields[section]
+  return home ? [...basic, ...advanced] : [...basic, ...routing, ...advanced, ...surgeOverrides]
+}
 export const fieldsFor = definitions
 export function entryModel(section, value = {}, { home = false } = {}) {
   const original = isObject(value) ? value : {}
   const input = Object.fromEntries(definitions(section, home).map(([key, , type]) => [key,
-    type === 'object' ? optionRows(original[key]) : String(original[key] ?? ''),
+    type === 'object' ? optionRows(original[key]) : type === 'boolean' ? original[key] === true : String(original[key] ?? ''),
   ]))
   return { original, input }
 }
@@ -74,6 +77,10 @@ function setObject(result, key, value) {
 }
 
 function readField(result, [key, title, type, hint], raw, id) {
+  if (type === 'boolean') {
+    if (raw || Object.hasOwn(result, key)) result[key] = raw
+    return
+  }
   if (hint !== 'Required' && !raw.trim() && !(type === 'suffix' && (raw || Object.hasOwn(result, key)))) {
     if (!(result[key] === '' && (type === 'text' || type === 'regex'))) delete result[key]
     return

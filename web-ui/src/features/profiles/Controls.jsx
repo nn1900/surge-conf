@@ -16,9 +16,9 @@ export function TextField({ field, prefix, value, change, error }) {
   </div>
 }
 
-export function Flag({ label, selected, change, id, disabled }) {
+export function Flag({ label, selected, change, id, disabled, describedBy }) {
   const { t } = useLanguage()
-  return <label className="option-flag"><input id={id} type="checkbox" checked={selected} disabled={disabled} onChange={event => change(event.target.checked)} />{t(label)}</label>
+  return <label className="option-flag"><input id={id} type="checkbox" checked={selected} disabled={disabled} aria-describedby={describedBy} onChange={event => change(event.target.checked)} />{t(label)}</label>
 }
 
 export function Options({ rows, change, title, hint, suggestions = {}, list = false, multiline = false, addLabel, sensitive = false, error }) {
@@ -79,9 +79,15 @@ function OptionRow({ row, title, list, multiline, suggestions, sensitive, keyLis
 }
 
 export function EntryFields({ definitions, model, change, prefix, section, error }) {
+  const { t } = useLanguage()
   return definitions.map(field => {
     const [key, title, kind, hint, suggestions] = field
     const update = value => change({ ...model, input: { ...model.input, [key]: value } })
+    const id = `${prefix}-${key}`
+    if (kind === 'boolean') return <div className="field" key={key}>
+      <Flag id={id} label={title} selected={model.input[key]} change={update} describedBy={hint ? `${id}-hint` : undefined} />
+      {hint && <small id={`${id}-hint`}>{t(hint)}</small>}
+    </div>
     return kind === 'object' ? <Options key={key} rows={model.input[key]} change={update} {...{ title, hint, suggestions, error }} addLabel={section === 'vps' ? '+ Add parameter' : undefined} />
       : <TextField key={key} {...{ field, prefix, error }} value={model.input[key]} change={update} />
   })

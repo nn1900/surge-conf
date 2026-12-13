@@ -5,6 +5,20 @@ import { entryModel, optionRow, readEntry, readOptions, readSettings, settingsMo
 
 const example = () => JSON.parse(readFileSync(new URL('../conf-gen.example.json', import.meta.url), 'utf8'))
 
+test('VPS relay-only checkbox saves a boolean without changing other fields', () => {
+  const node = example().vps[0]
+  const model = entryModel('vps', node)
+  assert.equal(model.input.relayOnly, false)
+  assert.deepEqual(readEntry('vps', model), node)
+  model.input.relayOnly = true
+  const relay = readEntry('vps', model)
+  assert.deepEqual(relay, { ...node, relayOnly: true })
+  const edit = entryModel('vps', relay)
+  assert.equal(edit.input.relayOnly, true)
+  edit.input.relayOnly = false
+  assert.deepEqual(readEntry('vps', edit), { ...node, relayOnly: false })
+})
+
 test('entry and profile forms round-trip the example, including nested and custom values', () => {
   const config = example()
   config.macminitw.via.custom = true
