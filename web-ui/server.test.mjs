@@ -277,6 +277,26 @@ test('renders the selected profiles from the saved revision and honors outDir', 
   assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-iOS.conf'].sort())
 })
 
+test('adds AI-only exits to opted-in groups without changing the default or engine scope', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  const node = { name: 'Fixture Residential', type: 'ss', server: 'relay.example.com', port: 443, aiOnly: true, relay: false, extraGroups: ['Google', 'Crypto'] }
+  config.vps.push(node, { ...node, name: 'Fixture Surge Residential', engines: ['surge'] }, { ...node, name: 'Fixture Relay Only', relayOnly: true })
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['macos', 'clash'], sync: false, revision })).status, 200)
+
+  const surge = await readFile(join(config.outDir, 'Shared.ini'), 'utf8')
+  assert.match(surge, /^Google = select, Proxy, .*"Fixture Residential", "Fixture Surge Residential".*?, Block,/m)
+  assert.match(surge, /^Crypto = select, Direct, Proxy, .*"Fixture Residential", "Fixture Surge Residential"/m)
+  assert.doesNotMatch(surge, /^(?:Google|Crypto|Streaming) = .*Fixture Relay Only|^Streaming = .*Fixture Residential/m)
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  assert.match(clash, /name: "Google"\n    type: select\n    proxies: \["Proxy", .*"Fixture Residential".*?, "REJECT"\]/)
+  assert.match(clash, /name: "Crypto"\n    type: select\n    proxies: \["DIRECT", "Proxy", .*"Fixture Residential"/)
+  assert.doesNotMatch(clash, /Fixture Surge Residential|name: "Streaming"\n    type: select\n    proxies: .*Fixture Residential/)
+})
+
 test('renders dedicated VPS hops in Relay but not as exits', async t => {
   const { api, configPath, directory, generate } = await fixture(t)
   const config = await exampleConfig()

@@ -142,6 +142,10 @@ To add dedicated first hops alongside the subscription nodes in `Relay`, set
 `"relayOnly": true` on each desired `vps` entry in `conf-gen.json`. These nodes
 dial directly and are not offered as exits in Proxy, AI, or other routing
 groups. Set `"engines": ["surge"]` for a Surge-only relay such as Snell v6.
+For an `aiOnly` VPS, use `"extraGroups": ["Google", "Streaming"]` in Advanced JSON
+or `conf-gen.json` to offer it as an exit in selected groups without changing
+any defaults. Supported extras are Google, Meta, Streaming, Apple, Finance,
+Crypto, and Others. Proxy already offers AI exits.
 
 Adding a third VPS or a second subscription is an edit to `conf-gen.json`;
 neither the templates nor the generator change.

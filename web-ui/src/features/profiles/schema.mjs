@@ -1,4 +1,5 @@
 import { readHostPins } from '../../../../lib/host-pins.mjs'
+import { vpsExtraGroupsError } from '../../../../lib/vps-exit-groups.mjs'
 
 export const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
 
@@ -91,6 +92,10 @@ export function validateConfig(config) {
     for (const [i, item] of config[section].entries()) {
       const error = checkFields(item, [...basic, ...routing, ...advanced, ...surgeOverrides.filter(([key]) => item?.[key] != null)], `${section}[${i}]`)
       if (error) return error
+      if (section === 'vps') {
+        const groupError = vpsExtraGroupsError(item.extraGroups)
+        if (groupError) return `vps[${i}]: ${groupError}`
+      }
       if (section === 'subscriptions') {
         if ((item.surgeFilter ?? item.filter)?.includes(',')) return `${section}[${i}]: Surge filter cannot contain a comma. Set a comma-free Surge override.`
         if ((item.clashFilter ?? item.filter)?.includes('`')) return `${section}[${i}]: Clash filter cannot contain a backtick. Set a backtick-free Clash override.`

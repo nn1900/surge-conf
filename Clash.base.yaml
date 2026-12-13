@@ -182,17 +182,17 @@ proxy-groups:
   # sign-in, Pay and the shared CDNs leave from one IP. No DIRECT: blocked here.
   - name: "Google"
     type: select
-    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: ["Proxy"{{vps.groupsMember}}{{vps.extra.clash.Google}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   # Facebook, Instagram, WhatsApp, Messenger, Threads, Quest and Meta AI, so one
   # account's apps leave from one IP. No DIRECT: blocked here.
   - name: "Meta"
     type: select
-    proxies: ["Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
+    proxies: ["Proxy"{{vps.groupsMember}}{{vps.extra.clash.Meta}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
   - name: "Streaming"
     type: select
-    proxies: ["Proxy", "DIRECT", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", "DIRECT"{{vps.groupsMember}}{{vps.extra.clash.Streaming}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "Asian TV"
     type: select
@@ -200,15 +200,15 @@ proxy-groups:
 
   - name: "Apple"
     type: select
-    proxies: ["DIRECT", "Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["DIRECT", "Proxy"{{vps.groupsMember}}{{vps.extra.clash.Apple}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "Finance"
     type: select
-    proxies: ["DIRECT"{{macminitw.clashMember}}, "Proxy", {{vps.names}}{{subscriptions.groupsMember}}]
+    proxies: ["DIRECT"{{macminitw.clashMember}}, "Proxy"{{vps.groupsMember}}{{vps.extra.clash.Finance}}{{subscriptions.groupsMember}}]
 
   - name: "Crypto"
     type: select
-    proxies: ["DIRECT", "Proxy"{{vps.groupsMember}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["DIRECT", "Proxy"{{vps.groupsMember}}{{vps.extra.clash.Crypto}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
   - name: "Domestic"
     type: select
@@ -220,7 +220,7 @@ proxy-groups:
 
   - name: "Others"
     type: select
-    proxies: ["Proxy", "DIRECT", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    proxies: ["Proxy", "DIRECT"{{vps.groupsMember}}{{vps.extra.clash.Others}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
 rule-providers:
   # The vendor AI lists are this repo's own Rules/*.list, inlined at generation

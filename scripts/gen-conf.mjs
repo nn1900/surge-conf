@@ -40,6 +40,7 @@ import { readFileSync, writeFileSync, existsSync, readdirSync, mkdirSync, symlin
 import { dirname, join, resolve, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readHostPins } from '../lib/host-pins.mjs'
+import { vpsExtraGroups, vpsExtraGroupsError } from '../lib/vps-exit-groups.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -213,6 +214,8 @@ const yamlFields = (obj, indent) => Object.entries(obj).flatMap(([k, val]) => {
 const vps = (cfg.vps ?? []).map((v, i) => {
   const name = need(v, 'name', `vps[${i}]`)
   if (v.relayOnly !== undefined && typeof v.relayOnly !== 'boolean') fail(`vps "${name}": relayOnly must be a boolean`)
+  const groupError = vpsExtraGroupsError(v.extraGroups)
+  if (groupError) fail(`vps "${name}": ${groupError}`)
   const relayOnly = v.relayOnly === true
   const type = need(v, 'type', `vps "${name}"`)
   const server = need(v, 'server', `vps "${name}"`)
@@ -558,7 +561,12 @@ const computed = {
     const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
-  // Relay-only nodes have no exit memberships. aiOnly nodes are AI exits only.
+  // Relay-only nodes have no exit memberships. AI exits can opt into extra groups.
+  ...Object.fromEntries(['surge', 'clash'].flatMap((engine) => vpsExtraGroups.map((group) => [
+    `vps.extra.${engine}.${group}`,
+    vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes(engine) && v.extraGroups?.includes(group))
+      .map((v) => `, ${q(v.name)}`).join(''),
+  ]))),
   'vps.names': list(vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => q(v.name))),
   'vps.groupsMember': vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
   'ai.surgeNamesLead': vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
