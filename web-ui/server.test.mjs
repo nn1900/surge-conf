@@ -277,6 +277,32 @@ test('renders the selected profiles from the saved revision and honors outDir', 
   assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-iOS.conf'].sort())
 })
 
+test('renders dedicated VPS hops in Relay but not as exits', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  const hop = { name: 'Fixture First Hop', type: 'ss', server: 'relay.example.com', port: 443, relayOnly: true, aiOnly: true }
+  const surgeHop = { ...hop, name: 'Fixture Surge Hop', engines: ['surge'] }
+  config.vps.push(hop, surgeHop)
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['macos', 'clash'], sync: false, revision })).status, 200)
+
+  const surge = await readFile(join(config.outDir, 'Shared.ini'), 'utf8')
+  assert.match(surge, /^Fixture First Hop = ss, relay\.example\.com, 443$/m)
+  assert.match(surge, /^Relay = select, Direct, "Fixture First Hop", "Fixture Surge Hop", include-other-group=/m)
+  assert.equal(surge.match(/Fixture First Hop/g).length, 2)
+  assert.equal(surge.match(/Fixture Surge Hop/g).length, 2)
+  assert.match(surge, /^.+ = snell, .*underlying-proxy=Relay$/m)
+
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  assert.match(clash, /  - name: "Fixture First Hop"\n    type: ss\n    server: relay\.example\.com\n    port: 443\n\n/)
+  assert.match(clash, /  - name: "Relay"\n    type: select\n    proxies: \["DIRECT", "Fixture First Hop"\]\n    icon: [^\n]+\n    use: \[/)
+  assert.equal(clash.match(/Fixture First Hop/g).length, 2)
+  assert.doesNotMatch(clash, /Fixture Surge Hop/)
+  assert.match(clash, /^    dialer-proxy: Relay$/m)
+})
+
 test('syncs selected Surge profiles without deleting the unselected platform', async t => {
   const { api, configPath, directory, generate } = await fixture(t)
   const config = await exampleConfig()

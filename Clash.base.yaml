@@ -128,11 +128,10 @@ proxy-groups:
 {{clashGroup}}
 {{/subscriptions}}
 
-  # Each VPS proxy uses this group as its dialer. DIRECT reaches that VPS
-  # itself; a subscription node carries the connection to it.
+  # Chained exits use this group as their dialer. DIRECT skips the hop.
   - name: "{{relayGroup}}"
     type: select
-    proxies: ["DIRECT"]
+    proxies: ["DIRECT"{{relay.clashMembers}}]
     icon: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/High%20voltage/3D/high_voltage_3d.png"
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 

@@ -87,6 +87,9 @@ export function validateConfig(config) {
     for (const [i, item] of config[section].entries()) {
       const error = checkFields(item, [...basic, ...advanced, ...surgeOverrides.filter(([key]) => item?.[key] != null)], `${section}[${i}]`)
       if (error) return error
+      if (section === 'vps' && Object.hasOwn(item, 'relayOnly') && typeof item.relayOnly !== 'boolean') {
+        return `vps[${i}].relayOnly must be a boolean.`
+      }
       if (section === 'subscriptions') {
         if ((item.surgeFilter ?? item.filter)?.includes(',')) return `${section}[${i}]: Surge filter cannot contain a comma. Set a comma-free Surge override.`
         if ((item.clashFilter ?? item.filter)?.includes('`')) return `${section}[${i}]: Clash filter cannot contain a backtick. Set a backtick-free Clash override.`

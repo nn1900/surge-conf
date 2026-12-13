@@ -24,9 +24,10 @@
   "syncMacos": [],
 
   "$comment_relay": [
-    "Every vps is chained through <relayGroup>, via underlying-proxy in Surge",
-    "and dialer-proxy in Clash. The group lists Direct plus the subscription",
-    "nodes, so Direct dials the VPS itself and any other member is the hop.",
+    "Exit VPSes chain through <relayGroup> unless relay is false.",
+    "Set relayOnly: true on a vps entry to dial it directly and list it in",
+    "Relay alongside Direct and subscription nodes, not in exit groups.",
+    "Use engines: [\"surge\"] for relay nodes whose protocol is Surge-only.",
     "Default relayGroup: \"Relay\"."
   ],
   "relayGroup": "Relay",

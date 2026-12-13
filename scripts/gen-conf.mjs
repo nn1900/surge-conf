@@ -212,6 +212,8 @@ const yamlFields = (obj, indent) => Object.entries(obj).flatMap(([k, val]) => {
 
 const vps = (cfg.vps ?? []).map((v, i) => {
   const name = need(v, 'name', `vps[${i}]`)
+  if (v.relayOnly !== undefined && typeof v.relayOnly !== 'boolean') fail(`vps "${name}": relayOnly must be a boolean`)
+  const relayOnly = v.relayOnly === true
   const type = need(v, 'type', `vps "${name}"`)
   const server = need(v, 'server', `vps "${name}"`)
   const port = need(v, 'port', `vps "${name}"`)
@@ -226,10 +228,11 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   // clashOnly: Clash does not understand the Surge parameter names, so it
   // gets clashParams alone. Otherwise Clash inherits params and overrides them.
   const clashParams = v.clashOnly ? { ...(v.clashParams ?? {}) } : { ...base, ...(v.clashParams ?? {}) }
-  // relay:false dials the server directly. Every other policy carries
-  // underlying-proxy / dialer-proxy itself, so the name stays unchanged and
-  // the Relay group is the only place the hop is chosen.
-  const relayOff = v.relay === false
+  // A relay member must dial directly to avoid a dependency on its own group.
+  if (relayOnly && (Object.hasOwn(surgeBase, 'underlying-proxy') || Object.hasOwn(clashParams, 'dialer-proxy'))) {
+    fail(`vps "${name}": a relay-only VPS cannot use underlying-proxy or dialer-proxy`)
+  }
+  const relayOff = relayOnly || v.relay === false
   const surgeLine = (nm, extra = []) =>
     `${nm} = ${[surgeType, surgeServer, surgePort, ...surgeParams(surgeBase), ...extra].join(', ')}`
 
@@ -245,6 +248,7 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   return {
     ...v,
     name,
+    relayOnly,
     aiOnly: v.aiOnly === true,
     engines,
     surge: engines.includes('surge') ? surgeLine(name, relayOff ? [] : [`underlying-proxy=${relayGroup}`]) : '',
@@ -554,11 +558,13 @@ const computed = {
     const viaTailnet = mm?.clashTailnet && a === 100 && b >= 64 && b <= 127
     return `  - DOMAIN,${host},${viaTailnet ? 'Tailnet Peers' : 'DIRECT'}`
   }).join('\n'),
-  // aiOnly nodes stay out of vps.names. Templates add them with ai.*NamesLead.
-  'vps.names': list(vps.filter((v) => !v.aiOnly).map((v) => q(v.name))),
-  'vps.groupsMember': vps.filter((v) => !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
-  'ai.surgeNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
-  'ai.clashNamesLead': vps.filter((v) => v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
+  // Relay-only nodes have no exit memberships. aiOnly nodes are AI exits only.
+  'vps.names': list(vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => q(v.name))),
+  'vps.groupsMember': vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
+  'ai.surgeNamesLead': vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
+  'ai.clashNamesLead': vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
+  'relay.surgeMembers': vps.filter((v) => v.relayOnly && v.engines.includes('surge')).map((v) => `, ${q(v.name)}`).join(''),
+  'relay.clashMembers': vps.filter((v) => v.relayOnly && v.engines.includes('clash')).map((v) => `, ${q(v.name)}`).join(''),
   'subscriptions.names': list(subs.map((s) => q(s.name))),
   'subscriptions.include': subs.length
     ? `include-other-group="${subs.map((s) => s.includeName).join(',')}"`

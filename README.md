@@ -136,9 +136,12 @@ engines support works. Templates loop over whatever is declared:
 Proxy = select, …, {{vps.names}}, {{subscriptions.include}}
 ```
 
-Each VPS is chained through the `Relay` group (`underlying-proxy` in Surge,
-`dialer-proxy` in Clash). `Relay` lists `Direct` and the subscription nodes,
-so the hop is chosen once: `Direct` dials the VPS itself.
+Exit VPSes chain through `Relay` (`underlying-proxy` in Surge, `dialer-proxy`
+in Clash) unless they set `relay: false`. `Direct` skips the relay hop.
+To add dedicated first hops alongside the subscription nodes in `Relay`, set
+`"relayOnly": true` on each desired `vps` entry in `conf-gen.json`. These nodes
+dial directly and are not offered as exits in Proxy, AI, or other routing
+groups. Set `"engines": ["surge"]` for a Surge-only relay such as Snell v6.
 
 Adding a third VPS or a second subscription is an edit to `conf-gen.json`;
 neither the templates nor the generator change.
