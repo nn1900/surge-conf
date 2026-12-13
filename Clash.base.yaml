@@ -862,6 +862,7 @@ rules:
 
   - RULE-SET,Media_Apple_Music,Apple
   - RULE-SET,Media_Apple_News,Apple
+  - DOMAIN,uts-api.itunes.apple.com,Apple
   - RULE-SET,Media_Apple_TV,Streaming
 
   - RULE-SET,Discord,Proxy
@@ -899,6 +900,10 @@ rules:
   - RULE-SET,Proxy,Proxy
 
   # Domestic hosts the provider lacks; see Shared.base.ini.
+  - DOMAIN-SUFFIX,nbpaiyou.com,Domestic
+  - DOMAIN-SUFFIX,imeete.com,Domestic
+  - DOMAIN-SUFFIX,xk-devops.com,Domestic
+  - DOMAIN-KEYWORD,gameabc,Domestic
   - DOMAIN-SUFFIX,127.net,Domestic
   - DOMAIN,perfops.byte-test.com,Domestic
   - DOMAIN-SUFFIX,cloudflare-cn.com,Domestic

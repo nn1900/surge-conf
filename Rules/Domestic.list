@@ -495,3 +495,9 @@ DOMAIN-SUFFIX,jdcloud.com
 DOMAIN-SUFFIX,jcloudcs.com
 DOMAIN-SUFFIX,jdcloud-oss.com
 DOMAIN-SUFFIX,ufileos.com
+
+# Additional domestic sites and services
+DOMAIN-SUFFIX,nbpaiyou.com
+DOMAIN-SUFFIX,imeete.com
+DOMAIN-SUFFIX,xk-devops.com
+DOMAIN-KEYWORD,gameabc
