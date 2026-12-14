@@ -190,6 +190,11 @@ proxy-groups:
     type: select
     proxies: ["Proxy"{{vps.groupsMember}}{{vps.extra.clash.Meta}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, "REJECT"]
 
+  - name: "Slack"
+    type: select
+    proxies: ["Proxy"{{vps.clashExitMembers}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+    icon: "https://a.slack-edge.com/9cc0056/img/icons/favicon-32.png"
+
   - name: "Streaming"
     type: select
     proxies: ["Proxy", "DIRECT"{{vps.groupsMember}}{{vps.extra.clash.Streaming}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
@@ -255,6 +260,11 @@ rule-providers:
     behavior: classical
     payload:
 {{clashPayload.Meta}}
+  Slack:
+    type: inline
+    behavior: classical
+    payload:
+{{clashPayload.Slack}}
   Cloudflare:
     type: inline
     behavior: classical
@@ -810,6 +820,7 @@ rules:
 
   - RULE-SET,Special,Apple
   - RULE-SET,Crypto,Crypto
+  - RULE-SET,Slack,Slack
 
   - RULE-SET,Media_Netflix,Streaming
 
@@ -904,6 +915,8 @@ rules:
   - DOMAIN-SUFFIX,imeete.com,Domestic
   - DOMAIN-SUFFIX,xk-devops.com,Domestic
   - DOMAIN-KEYWORD,gameabc,Domestic
+  - DOMAIN-KEYWORD,zhichetech,Domestic
+  - DOMAIN-KEYWORD,zhiche,Domestic
   - DOMAIN-SUFFIX,127.net,Domestic
   - DOMAIN,perfops.byte-test.com,Domestic
   - DOMAIN-SUFFIX,cloudflare-cn.com,Domestic

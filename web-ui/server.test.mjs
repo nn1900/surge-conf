@@ -290,11 +290,14 @@ test('adds AI-only exits to opted-in groups without changing the default or engi
   const surge = await readFile(join(config.outDir, 'Shared.ini'), 'utf8')
   assert.match(surge, /^Google = select, Proxy, .*"Fixture Residential", "Fixture Surge Residential".*?, Block,/m)
   assert.match(surge, /^Crypto = select, Direct, Proxy, .*"Fixture Residential", "Fixture Surge Residential"/m)
-  assert.doesNotMatch(surge, /^(?:Google|Crypto|Streaming) = .*Fixture Relay Only|^Streaming = .*Fixture Residential/m)
+  assert.doesNotMatch(surge, /^(?:Google|Crypto|Streaming|Slack) = .*Fixture Relay Only|^Streaming = .*Fixture Residential/m)
+  assert.match(surge, /^Slack = select, Proxy, .*"Fixture Residential", "Fixture Surge Residential".*icon-url=/m)
   const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
   assert.match(clash, /name: "Google"\n    type: select\n    proxies: \["Proxy", .*"Fixture Residential".*?, "REJECT"\]/)
   assert.match(clash, /name: "Crypto"\n    type: select\n    proxies: \["DIRECT", "Proxy", .*"Fixture Residential"/)
   assert.doesNotMatch(clash, /Fixture Surge Residential|name: "Streaming"\n    type: select\n    proxies: .*Fixture Residential/)
+  assert.match(clash, /name: "Slack"\n    type: select\n    proxies: \["Proxy", .*"Fixture Residential".*\]\n    icon:/)
+  assert.doesNotMatch(clash, /name: "Slack"\n    type: select\n    proxies: .*Fixture Relay Only/)
 })
 
 test('renders dedicated VPS hops in Relay but not as exits', async t => {

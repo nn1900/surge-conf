@@ -569,6 +569,10 @@ const computed = {
   ]))),
   'vps.names': list(vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => q(v.name))),
   'vps.groupsMember': vps.filter((v) => !v.relayOnly && !v.aiOnly).map((v) => `, ${q(v.name)}`).join(''),
+  ...Object.fromEntries(['surge', 'clash'].map((engine) => [
+    `vps.${engine}ExitMembers`,
+    vps.filter((v) => !v.relayOnly && v.engines.includes(engine)).map((v) => `, ${q(v.name)}`).join(''),
+  ])),
   'ai.surgeNamesLead': vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes('surge')).map((v) => `${q(v.name)}, `).join(''),
   'ai.clashNamesLead': vps.filter((v) => !v.relayOnly && v.aiOnly && v.engines.includes('clash')).map((v) => `${q(v.name)}, `).join(''),
   'relay.surgeMembers': vps.filter((v) => v.relayOnly && v.engines.includes('surge')).map((v) => `, ${q(v.name)}`).join(''),
