@@ -58,6 +58,7 @@ Usage
 Options
   --surge           render the Surge profiles              (default)
   --clash           render the Clash profile
+  --clash-tun       render Clash with macOS TUN, native DNS and DoH bootstrap
   --all             render both
   --ios, --macos    render only that Surge platform, plus the shared includes
                     it needs. Discovered from the Surge-<platform>.base.conf
@@ -129,7 +130,7 @@ const wantPlatforms = platforms.filter((p) => argv.includes(`--${p}`))
 
 // A typo'd platform would otherwise render every platform instead of the one
 // asked for, which is the mistake these flags exist to prevent.
-const known = new Set(['--all', '--surge', '--clash', '--standalone', '--check',
+const known = new Set(['--all', '--surge', '--clash', '--clash-tun', '--standalone', '--check',
                        '--out', '--config', '-h', '--help', ...platforms.map((p) => `--${p}`)])
 const unknown = argv.filter((a, i) => a.startsWith('-') && !known.has(a) && argv[i - 1] !== '--out' && argv[i - 1] !== '--config')
 if (unknown.length) {
@@ -142,9 +143,10 @@ if (unknown.length) {
 // Naming a target replaces the default rather than adding to it. Naming a
 // platform implies --surge, since platforms only exist within Surge.
 const wantAll = argv.includes('--all')
+const clashTun = argv.includes('--clash-tun')
 const asked = {
   surge: argv.includes('--surge') || wantPlatforms.length > 0,
-  clash: argv.includes('--clash'),
+  clash: argv.includes('--clash') || clashTun,
 }
 const targets = wantAll
   ? { surge: true, clash: true }
@@ -497,9 +499,7 @@ const mm = (() => {
       : '',
     // ts://<proxy> is mihomo's Tailscale DNS (v1.19.25+). A bare
     // tailscale:// is rejected: "NameServer format error: missing tailscale …".
-    clashNameserverPolicy: ts
-      ? [`  nameserver-policy:`, `    "+.ts.net": ["ts://${tsName}"]`].join('\n')
-      : '',
+    clashNameserverPolicy: ts ? `    "+.ts.net": ["ts://${tsName}"]` : '',
   }
 })()
 
@@ -618,6 +618,8 @@ const computed = {
 }
 
 const lists = {
+  clashTun: clashTun ? [{}] : [],
+  clashProxyOnly: clashTun ? [] : [{}],
   vps,
   vpsSurge: vps.filter((v) => v.engines.includes('surge')),
   vpsClash: vps.filter((v) => v.engines.includes('clash')),

@@ -2,7 +2,8 @@
 
 Surge profiles for macOS and iOS plus a matching Clash/mihomo profile, all
 generated from templates so no credential is ever committed. The dler-io rule
-sets are vendored for Surge; the Clash profile pulls the same lists remotely.
+sets are vendored for Surge; Clash fetches most remotely but inlines the
+`AI_Suite.list` snapshot so DNS protection does not depend on a download.
 The per-vendor AI lists (`Rules/Anthropic.list`, `OpenAI.list`, `Gemini.list`)
 the Google lists (`Google.list`, `Google_Shared.list`), `Meta.list`, and
 `Crypto.list` are maintained here instead and inlined into the Clash profile.
@@ -81,6 +82,17 @@ to bind to a specific interface address or `CLASH_PORT` to change the port.
 If you already run `npm run serve:clash` separately, stop it before starting
 the editor on the same Clash port.
 
+### AI DNS in Clash
+
+Mihomo returns a fake IPv4 address locally and recovers the hostname when
+an app connects. For TCP through a domain-capable exit such as Snell or
+VLESS, the exit resolves that hostname. If Mihomo needs a real DNS answer
+for an `Anthropic`, `OpenAI`, `Gemini` or `AI_Suite` domain, `rcode://refused`
+refuses it locally instead of querying an upstream server. This can break
+UDP or other features that require real addresses. AliDNS still resolves
+proxy server hostnames. This policy does not cover an app's own DoH, names
+outside the lists or traffic outside the VPN.
+
 ## Commands
 
 Any package manager works, but they differ on passing flags. **yarn and pnpm
@@ -120,10 +132,11 @@ other listed crypto services. The **Crypto** group includes Bybit’s main,
 regional, API, and testnet domains. It defaults to Direct; select another exit
 in your client without changing **Finance**, which still handles PayPal.
 
-## Optional Surge kill switch (macOS)
+## Optional kill switch (macOS)
 
-Use [`scripts/setup-fail-close.sh`](scripts/setup-fail-close.sh) on a Mac with
-Surge Enhanced Mode and the stock `com.apple/*` PF anchor. Run it locally or
+[`scripts/setup-fail-close.sh`](scripts/setup-fail-close.sh) supports Surge
+Enhanced Mode (default) or [Clash/Mihomo TUN](#clashmihomo-tun). Both require
+the stock `com.apple/*` PF anchor. Run it locally or
 from the **same trusted LAN**, not over Tailscale or a remote VPN. Entering
 locked mode clears PF's system-wide connection states and can interrupt other
 connections. Start with the read-only check:
@@ -135,7 +148,7 @@ yarn setup:fail-close install --confirm  # or: npm run setup:fail-close -- insta
 
 `install --confirm` installs the boot daemon as soon as the guard and PF rules
 are active. For a reversible trial, run `yarn setup:fail-close install` without
-`--confirm`. Test a new LAN connection, DNS blocking with Surge off, and recovery
+`--confirm`. Test a new LAN connection, DNS blocking with the tunnel off, and recovery
 with it on. Run `yarn setup:fail-close install --confirm` within 180 seconds to
 keep that trial without restarting it. Otherwise the guard removes itself.
 
@@ -145,11 +158,11 @@ Wi-Fi or Ethernet device) to both `check` and `install`. `rules` previews the
 locked policy. The daemon remembers the adapter, not an SSID: it follows the
 adapter's current private IPv4 subnet, even on a different Wi-Fi network.
 
-When Surge's process, tunnel or routes can't be verified, the guard blocks
+When the selected engine's process, tunnel or routes can't be verified, the guard blocks
 Internet and VPN traffic and outbound TCP/UDP ports 53 and 853 on every
 interface. Localhost, the selected LAN, DHCP, Bonjour and link-local Apple
 Continuity traffic remain available. This isn't DNS content inspection: HTTPS
-to a LAN resolver remains possible. With Surge healthy, only direct DNS on the
+to a LAN resolver remains possible. With the tunnel healthy, only direct DNS on the
 selected adapter is blocked. Keep Surge's own VIF Lockdown enabled where
 available: polling once a second and starting via launchd leave possible gaps
 during transitions and early boot.
@@ -158,6 +171,35 @@ during transitions and early boot.
 npm run setup:fail-close -- status
 npm run setup:fail-close -- remove  # unload and uninstall
 ```
+
+### Clash/Mihomo TUN
+
+Use a current Mihomo client such as Clash Verge Rev. Generate a separate
+profile with TUN, automatic routes, native macOS DNS and IP-based DoH bootstrap:
+
+```sh
+node scripts/gen-conf.mjs --clash-tun --out "$HOME/.config/surge-conf/clash-tun"
+```
+
+Import `~/.config/surge-conf/clash-tun/Clash.yaml` and enable TUN in the client. Normal
+`--clash` and `--all` builds keep TUN off. Let the client finish its first
+startup and download rules **before** installing the guard. Only one engine can
+be guarded at a time. If switching, remove the old guard and stop its tunnel
+first, from the local console.
+
+```sh
+scripts/setup-fail-close.sh check --engine clash  # expect clash: online (utunN)
+yarn setup:fail-close install --engine clash     # start the 180-second trial
+# Test LAN access, DNS and Internet with TUN off, then restore TUN and confirm.
+yarn setup:fail-close install --engine clash --confirm
+```
+
+The guard checks that two public IPv4 routes use the same `utun` and that a
+recognized core (e.g. `verge-mihomo` or `mihomo`) owns its kernel socket.
+A GUI process, system proxy, or unrelated VPN is not enough. No controller
+secret is required. The check detects tunnel ownership, **not** whether a
+particular proxy node works. Clients that delegate TUN to an unrecognized
+helper cannot start a new Clash trial. `strict-route` alone is not a kill switch.
 
 ## How rendering works
 

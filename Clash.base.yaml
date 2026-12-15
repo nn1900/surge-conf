@@ -81,18 +81,42 @@ dns:
     - "+.ts.net"
 {{clashHostPins.fakeIpFilter}}
   default-nameserver:
+{{#clashTun}}
+    # The macOS guard blocks physical port 53 even while the tunnel is up.
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
+{{/clashTun}}
+{{#clashProxyOnly}}
     - 1.1.1.1
     - 8.8.8.8
+{{/clashProxyOnly}}
   nameserver:
     - https://cloudflare-dns.com/dns-query
     - https://dns.google/dns-query
+  nameserver-policy:
 {{macminitw.clashNameserverPolicy}}
+    # Fake IP preserves the hostname for resolution by the exit proxy.
+    # Refuse real lookups locally instead of contacting an upstream resolver.
+    "rule-set:Anthropic": "rcode://refused"
+    "rule-set:OpenAI": "rcode://refused"
+    "rule-set:Gemini": "rcode://refused"
+    "rule-set:AI_Suite": "rcode://refused"
+  # Resolve proxy endpoints before any tunnel is usable. IP-based DoH avoids
+  # bootstrapping cloudflare-dns.com on networks where it times out.
   proxy-server-nameserver:
-    - https://cloudflare-dns.com/dns-query
+    - https://223.5.5.5/dns-query
+    - https://223.6.6.6/dns-query
 
 # Transparent proxying. Off by default because it needs elevated privileges.
 tun:
+{{#clashTun}}
+  enable: true
+  dns-mode: native
+  strict-route: true
+{{/clashTun}}
+{{#clashProxyOnly}}
   enable: false
+{{/clashProxyOnly}}
   stack: mixed
   auto-route: true
   auto-redirect: true
@@ -675,14 +699,12 @@ rule-providers:
     path: ./ruleset/Microsoft.yaml
     interval: 86400
     proxy: DIRECT
+  # Keep DNS coverage available even before the first provider download.
   AI_Suite:
-    type: http
+    type: inline
     behavior: classical
-    format: yaml
-    url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/AI%20Suite.yaml"
-    path: ./ruleset/AI_Suite.yaml
-    interval: 86400
-    proxy: DIRECT
+    payload:
+{{clashPayload.AI_Suite}}
   PayPal:
     type: http
     behavior: classical

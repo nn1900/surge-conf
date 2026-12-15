@@ -1,5 +1,5 @@
 #!/bin/sh
-# macOS / Surge Enhanced Mode. Keep these identifiers stable across installs.
+# macOS / Surge Enhanced Mode or Clash (Mihomo) TUN. Share one PF guard.
 set -eu
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 export PATH
@@ -12,16 +12,17 @@ token=/var/run/$label.token
 
 usage() {
     cat <<'HELP'
-Usage: scripts/setup-fail-close.sh COMMAND [--interface enN] [--confirm]
-  check              Detect the LAN and Surge VIF; validate both PF policies
+Usage: scripts/setup-fail-close.sh COMMAND [--engine surge|clash] [--interface enN] [--confirm]
+  check              Detect the LAN and selected tunnel; validate both PF policies
   rules              Print the locked PF policy without applying it
   install | trial    Start a 180-second trial (sudo; flushes PF states)
   install --confirm  Install persistently now or keep an active trial (sudo)
   status             Show daemon and active PF rules (sudo)
   remove             Stop the guard and remove its PF anchor and files (sudo)
 
-Use --interface with check, rules, install or trial to select a trusted LAN.
-Only its attached private IPv4 subnet stays reachable while locked. Do not
+Use --engine and --interface with check, rules, install or trial. Surge is
+the default. Clash requires a running Mihomo core with TUN and auto-route.
+Only the selected LAN's private IPv4 subnet stays reachable while locked. Do not
 install over a VPN. With --confirm there is no rollback after validation.
 HELP
 }
@@ -85,7 +86,7 @@ PF
     fi
 }
 
-healthy() {
+surge_vif() {
     # Identify the service by bundle ID, not its user-editable display name.
     pgrep -x Surge >/dev/null || return 1
     services=$(scutil --nc list) || return 1
@@ -104,11 +105,46 @@ healthy() {
             $1 == "address" { addr=$3 }
             nic ~ /^utun[0-9]+$/ && addr == "198.18.0.1" && $1 == "VPN" && $4 == "254.1.1.1" { print nic; exit }')
     fi
-    [ -n "$vif" ] || return 1
-    # Check routing in both halves of IPv4 without making network requests.
-    for ip in 1.1.1.1 208.67.222.222; do
-        [ "$(route -n get "$ip" | awk '/interface:/ {print $2}')" = "$vif" ] || return 1
-    done
+    [ -n "$vif" ]
+}
+
+routed_vif() {
+    route -n get "$1" 2>/dev/null | awk '
+        $1 == "interface:" && $2 ~ /^utun[0-9]+$/ { nic=$2 }
+        /REJECT|BLACKHOLE/ { blocked=1 }
+        END { if (!nic || blocked) exit 1; print nic }'
+}
+
+clash_owns_vif() {
+    # On Darwin, utunN is kernel control unit N+1. The fake-IP address is
+    # not unique to Mihomo. Check the actual socket owner, not a GUI PID.
+    pid=$(netstat -anv -p kctl 2>/dev/null | awk -v index0="${vif#utun}" '
+        $1 == "kctl" && $NF == "com.apple.net.utun_control" && $(NF-2) == index0+1 {
+            # macOS prints process:pid (older versions: pid). Names can be truncated.
+            sub(/^.*:/, "", $8)
+            if ($8 ~ /^[1-9][0-9]*$/) print $8
+        }')
+    case "$pid" in ''|*[!0-9]*) return 1;; esac
+    owner=$(ps -p "$pid" -o comm= 2>/dev/null) || return 1
+    case "${owner##*/}" in
+        mihomo|mihomo-alpha|mihomo-smart|verge-mihomo|verge-mihomo-alpha|clash-meta|FlClashCore) return 0;;
+        *) return 1;;
+    esac
+}
+
+healthy() {
+    # Both halves of IPv4 must route through the selected engine's tunnel.
+    # These are routing table lookups, not network requests.
+    case "$engine" in
+        surge)
+            surge_vif || return 1
+            [ "$(routed_vif 1.1.1.1)" = "$vif" ] || return 1;;
+        clash)
+            vif=$(routed_vif 1.1.1.1) || return 1
+            clash_owns_vif || return 1;;
+        *) return 1;;
+    esac
+    [ "$(routed_vif 208.67.222.222)" = "$vif" ]
 }
 
 apply() {
@@ -122,6 +158,9 @@ watch() {
     # Do not depend on a live network or a DHCP lease at boot.
     IFS= read -r lan_if < "$base/interface"
     validate_interface
+    # A missing or corrupt engine selection must never unlock another VPN.
+    engine=unknown
+    IFS= read -r engine < "$base/engine" || engine=unknown
     # Use the stock macOS wildcard, never reload pf.conf or disable global PF.
     pfctl -sr | grep -Fq 'anchor "com.apple/*"' || exit 1
     apply locked
@@ -150,6 +189,11 @@ watch() {
         fi
         sleep 1
     done
+}
+
+# Older installs and trials predate the engine file and always run Surge.
+installed_engine() {
+    if [ -f "$base/engine" ]; then head -1 "$base/engine"; else echo surge; fi
 }
 
 # launchd registers jobs before their processes reach the running state.
@@ -182,7 +226,7 @@ guard_ready() {
 }
 
 remove_files() {
-    rm -f "$base/guard" "$base/interface" "$base/daemon.plist" "$base/rollback.plist"
+    rm -f "$base/guard" "$base/interface" "$base/engine" "$base/daemon.plist" "$base/rollback.plist"
     rmdir "$base"
 }
 
@@ -209,7 +253,16 @@ check() {
         fi
     done
     echo 'Locked and online PF policies validated.'
-    if healthy; then echo "Surge: online ($vif)"; else echo 'Surge: not verified; policy would be locked'; fi
+    if healthy; then
+        echo "$engine: online ($vif)"
+    else
+        echo "$engine: not verified; policy would be locked"
+        if [ "$engine" = clash ]; then
+            echo 'Check Mihomo TUN mode, auto-route and the routed utun owner. System proxy alone is insufficient.'
+            # Do not strand a new user behind a guard that cannot recognize their client.
+            [ "$command" = check ] || die 'Start a supported Clash TUN before installation.'
+        fi
+    fi
 }
 
 trial() {
@@ -219,6 +272,7 @@ trial() {
     mkdir -p /Library/PrivilegedHelperTools
     mkdir -m 755 "$base"
     printf '%s\n' "$lan_if" > "$base/interface"
+    printf '%s\n' "$engine" > "$base/engine"
     install -o root -g wheel -m 755 "$0" "$base/guard"
     cat > "$base/daemon.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -262,8 +316,9 @@ case "$command" in
     check|rules|trial|install|watch|status|remove) ;;
     *) usage >&2; exit 2;;
 esac
-[ "$(uname -s)" = Darwin ] || die 'Requires macOS with Surge Enhanced Mode.'
+[ "$(uname -s)" = Darwin ] || die 'Requires macOS with Surge Enhanced Mode or Clash TUN.'
 shift
+engine=
 lan_if=
 confirm=0
 while [ "$#" -gt 0 ]; do
@@ -271,6 +326,14 @@ while [ "$#" -gt 0 ]; do
         install:--confirm)
             [ "$confirm" = 0 ] || die 'Duplicate --confirm'
             confirm=1;;
+        check:--engine|rules:--engine|trial:--engine|install:--engine)
+            [ -z "$engine" ] || die 'Duplicate --engine'
+            case "${2:-}" in
+                surge) engine=surge;;
+                clash|mihomo) engine=clash;;
+                *) die 'Expected --engine surge or --engine clash';;
+            esac
+            shift;;
         check:--interface|rules:--interface|trial:--interface|install:--interface)
             [ -z "$lan_if" ] && [ -n "${2:-}" ] || die 'Expected one --interface enN'
             lan_if=$2
@@ -281,7 +344,7 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 case "$command" in
-    check) select_interface; check; exit;;
+    check) engine=${engine:-surge}; select_interface; check; exit;;
     rules) select_interface; rules locked; exit;;
 esac
 [ "$(id -u)" = 0 ] || die 'Requires sudo'
@@ -299,8 +362,11 @@ case "$command" in
             # Reuse the running trial rather than restarting PF or its timer.
             IFS= read -r active_if < "$base/interface"
             [ -z "$lan_if" ] || [ "$lan_if" = "$active_if" ] || die "Trial is using $active_if, not $lan_if."
+            active_engine=$(installed_engine)
+            [ -z "$engine" ] || [ "$engine" = "$active_engine" ] || die "Trial is using $active_engine, not $engine."
             wait_until running "$label.rollback" || die 'No active trial.'
         else
+            engine=${engine:-surge}
             select_interface
             trial
         fi
@@ -312,6 +378,9 @@ case "$command" in
         fi;;
     watch) watch;;
     status)
+        if [ -f "$base/interface" ]; then
+            echo "Engine: $(installed_engine)"
+        fi
         if [ -e "$plist" ]; then echo 'Boot daemon: installed'; else echo 'Boot daemon: not installed'; fi
         launchctl print "system/$label" | grep -m 1 'state =' || echo 'Daemon not loaded'
         pfctl -si | head -1
