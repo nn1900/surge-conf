@@ -16,7 +16,7 @@ the Google lists (`Google.list`, `Google_Shared.list`), `Meta.list`, and
 conf-gen.json                            gitignored your providers
 .conf/                                   gitignored rendered profiles
 Rules/                                   tracked    64 vendored rule sets, 7 maintained here
-scripts/                                 tracked    gen, link, sync
+scripts/                                 tracked    gen, link, sync, macOS firewall
 wiki/clash.md                            notes on the Clash ecosystem
 web-ui/                                  local editor for conf-gen.json
 ```
@@ -119,6 +119,45 @@ Surge and Clash use the same `Rules/Crypto.list` for exchanges, wallets, and
 other listed crypto services. The **Crypto** group includes Bybit’s main,
 regional, API, and testnet domains. It defaults to Direct; select another exit
 in your client without changing **Finance**, which still handles PayPal.
+
+## Optional Surge kill switch (macOS)
+
+Use [`scripts/setup-fail-close.sh`](scripts/setup-fail-close.sh) on a Mac with
+Surge Enhanced Mode and the stock `com.apple/*` PF anchor. Run it locally or
+from the **same trusted LAN**, not over Tailscale or a remote VPN. Entering
+locked mode clears PF's system-wide connection states and can interrupt other
+connections. Start with the read-only check:
+
+```sh
+scripts/setup-fail-close.sh check  # no sudo needed
+yarn setup:fail-close install --confirm  # or: npm run setup:fail-close -- install --confirm
+```
+
+`install --confirm` installs the boot daemon as soon as the guard and PF rules
+are active. For a reversible trial, run `yarn setup:fail-close install` without
+`--confirm`. Test a new LAN connection, DNS blocking with Surge off, and recovery
+with it on. Run `yarn setup:fail-close install --confirm` within 180 seconds to
+keep that trial without restarting it. Otherwise the guard removes itself.
+
+The `setup:fail-close` command runs the firewall script with `sudo`, not the package manager.
+If multiple adapters are active, append `--interface en0` (substitute your
+Wi-Fi or Ethernet device) to both `check` and `install`. `rules` previews the
+locked policy. The daemon remembers the adapter, not an SSID: it follows the
+adapter's current private IPv4 subnet, even on a different Wi-Fi network.
+
+When Surge's process, tunnel or routes can't be verified, the guard blocks
+Internet and VPN traffic and outbound TCP/UDP ports 53 and 853 on every
+interface. Localhost, the selected LAN, DHCP, Bonjour and link-local Apple
+Continuity traffic remain available. This isn't DNS content inspection: HTTPS
+to a LAN resolver remains possible. With Surge healthy, only direct DNS on the
+selected adapter is blocked. Keep Surge's own VIF Lockdown enabled where
+available: polling once a second and starting via launchd leave possible gaps
+during transitions and early boot.
+
+```sh
+npm run setup:fail-close -- status
+npm run setup:fail-close -- remove  # unload and uninstall
+```
 
 ## How rendering works
 
