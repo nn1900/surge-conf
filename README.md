@@ -90,6 +90,20 @@ to bind to a specific interface address or `CLASH_PORT` to change the port.
 If you already run `npm run serve:clash` separately, stop it before starting
 the editor on the same Clash port.
 
+Group icons come from the matching `icon-url` in `Shared.base.ini`. Subscription
+and home groups use their configured icons in both clients. The clients still
+need to reach the image hosts to display them.
+
+If a Clash subscription shows `COMPATIBLE`, check its provider's node count and
+last fetch error before changing the group filter. When a direct download fails,
+set `subscriptions[].downloadVia` in `conf-gen.json` to a working static proxy
+that can connect without the feed. Avoid a group that needs that same feed to
+start. This changes only the Clash subscription download, not the selected exit.
+
+For remote rule lists, set the separate top-level `clashRuleDownloadVia` in
+`conf-gen.json` to a static proxy name. This defaults to `DIRECT` and applies
+only to HTTP rule providers, not inline rules, local files or user traffic.
+
 ### AI DNS in Clash
 
 Mihomo returns a fake IPv4 address locally and recovers the hostname when
@@ -97,9 +111,10 @@ an app connects. For TCP through a domain-capable exit such as Snell or
 VLESS, the exit resolves that hostname. If Mihomo needs a real DNS answer
 for an `Anthropic`, `OpenAI`, `Gemini` or `AI_Suite` domain, `rcode://refused`
 refuses it locally instead of querying an upstream server. This can break
-UDP or other features that require real addresses. AliDNS still resolves
-proxy server hostnames. This policy does not cover an app's own DoH, names
-outside the lists or traffic outside the VPN.
+UDP or other features that require real addresses. AliDNS over HTTPS resolves
+proxy endpoints and `DIRECT` destinations. `direct-nameserver-follow-policy`
+keeps the AI refusals in effect for direct lookups. This policy does not
+cover an app's own DoH, names outside the lists or traffic outside the VPN.
 
 ## Commands
 

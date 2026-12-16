@@ -95,6 +95,12 @@ dns:
     "rule-set:OpenAI": "rcode://refused"
     "rule-set:Gemini": "rcode://refused"
     "rule-set:AI_Suite": "rcode://refused"
+  # DIRECT must work even when Cloudflare and Google DoH are unreachable.
+  # Apply nameserver-policy first so DIRECT cannot bypass AI refusals.
+  direct-nameserver-follow-policy: true
+  direct-nameserver:
+    - https://223.5.5.5/dns-query
+    - https://223.6.6.6/dns-query
   # Resolve proxy endpoints before any tunnel is usable. IP-based DoH avoids
   # bootstrapping cloudflare-dns.com on networks where it times out.
   proxy-server-nameserver:
@@ -130,6 +136,7 @@ proxy-providers:
 {{/subscriptions}}
 
 proxy-groups:
+  # Static group icons come from the matching Shared.base.ini icon-url.
   # include-other-group in Shared.ini expands a subscription's nodes into the
   # group; use: is the mihomo equivalent, and can sit alongside proxies:.
   - name: "Proxy"
@@ -145,19 +152,9 @@ proxy-groups:
   - name: "{{relayGroup}}"
     type: select
     proxies: ["DIRECT"{{relay.clashMembers}}]
-    icon: "https://raw.githubusercontent.com/microsoft/fluentui-emoji/main/assets/High%20voltage/3D/high_voltage_3d.png"
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
 
 {{macminitw.clashGroups}}
-{{macminitw.clashTailnetPeers}}
-  - name: "Auto - UrlTest"
-    type: url-test
-    hidden: true
-    use: {{subscriptions.use}}{{subscriptions.clashFilter}}
-    url: http://cp.cloudflare.com/generate_204
-    interval: 3600
-    tolerance: 100
-    expected-status: 204   # a captive portal answering 200 is not a live node
 
   # One group per AI vendor so each can keep its own exit; AI Suite takes the rest.
   # ai.namesLead is the direct residential exit, first so a fresh profile uses it.
@@ -168,7 +165,6 @@ proxy-groups:
   # STUN only. No DIRECT. The residential nodes are selectable; they do not carry UDP.
   - name: "WebRTC 👑"
     type: select
-    icon: "https://raw.githubusercontent.com/webrtc/samples/gh-pages/src/images/webrtc-icon-192x192.png"
     proxies: [{{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}, {{ai.clashNamesLead}}"REJECT"]
 
   # Cloudflare's global network. China names stay on Domestic.
@@ -206,7 +202,6 @@ proxy-groups:
   - name: "Slack"
     type: select
     proxies: ["Proxy"{{vps.clashExitMembers}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
-    icon: "https://a.slack-edge.com/9cc0056/img/icons/favicon-32.png"
 
   - name: "Streaming"
     type: select
@@ -232,6 +227,8 @@ proxy-groups:
     type: select
     proxies: ["DIRECT", "Proxy", {{vps.names}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
 
+{{macminitw.clashTailnetPeers}}
+
   - name: "AdBlock"
     type: select
     proxies: ["REJECT", "DIRECT", "Proxy"]
@@ -239,6 +236,15 @@ proxy-groups:
   - name: "Others"
     type: select
     proxies: ["Proxy", "DIRECT"{{vps.groupsMember}}{{vps.extra.clash.Others}}{{macminitw.clashMember}}{{subscriptions.groupsMember}}]
+
+  - name: "Auto - UrlTest"
+    type: url-test
+    hidden: true
+    use: {{subscriptions.use}}{{subscriptions.clashFilter}}
+    url: http://cp.cloudflare.com/generate_204
+    interval: 3600
+    tolerance: 100
+    expected-status: 204   # a captive portal answering 200 is not a live node
 
 rule-providers:
   # The vendor AI lists are this repo's own Rules/*.list, inlined at generation
@@ -290,7 +296,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/LAN.yaml"
     path: ./ruleset/LAN.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   AdBlock:
     type: http
     behavior: classical
@@ -298,7 +304,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/AdBlock.yaml"
     path: ./ruleset/AdBlock.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Special:
     type: http
     behavior: classical
@@ -306,7 +312,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Special.yaml"
     path: ./ruleset/Special.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Netflix:
     type: http
     behavior: classical
@@ -314,7 +320,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Netflix.yaml"
     path: ./ruleset/Media_Netflix.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Disney_Plus:
     type: http
     behavior: classical
@@ -322,7 +328,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Disney%20Plus.yaml"
     path: ./ruleset/Media_Disney_Plus.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_YouTube:
     type: http
     behavior: classical
@@ -330,7 +336,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/YouTube.yaml"
     path: ./ruleset/Media_YouTube.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_YouTube_Music:
     type: http
     behavior: classical
@@ -338,7 +344,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/YouTube%20Music.yaml"
     path: ./ruleset/Media_YouTube_Music.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Max:
     type: http
     behavior: classical
@@ -346,7 +352,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Max.yaml"
     path: ./ruleset/Media_Max.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Spotify:
     type: http
     behavior: classical
@@ -354,7 +360,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Spotify.yaml"
     path: ./ruleset/Media_Spotify.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Abema_TV:
     type: http
     behavior: classical
@@ -362,7 +368,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Abema%20TV.yaml"
     path: ./ruleset/Media_Abema_TV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Bahamut:
     type: http
     behavior: classical
@@ -370,7 +376,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Bahamut.yaml"
     path: ./ruleset/Media_Bahamut.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_DMM:
     type: http
     behavior: classical
@@ -378,7 +384,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/DMM.yaml"
     path: ./ruleset/Media_DMM.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Fox_Plus:
     type: http
     behavior: classical
@@ -386,7 +392,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Fox%2B.yaml"
     path: ./ruleset/Media_Fox_Plus.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Hulu_Japan:
     type: http
     behavior: classical
@@ -394,7 +400,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Hulu%20Japan.yaml"
     path: ./ruleset/Media_Hulu_Japan.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_IQ:
     type: http
     behavior: classical
@@ -402,7 +408,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/IQ.yaml"
     path: ./ruleset/Media_IQ.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Japonx:
     type: http
     behavior: classical
@@ -410,7 +416,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Japonx.yaml"
     path: ./ruleset/Media_Japonx.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_JOOX:
     type: http
     behavior: classical
@@ -418,7 +424,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/JOOX.yaml"
     path: ./ruleset/Media_JOOX.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_KKBOX:
     type: http
     behavior: classical
@@ -426,7 +432,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/KKBOX.yaml"
     path: ./ruleset/Media_KKBOX.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_KKTV:
     type: http
     behavior: classical
@@ -434,7 +440,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/KKTV.yaml"
     path: ./ruleset/Media_KKTV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Line_TV:
     type: http
     behavior: classical
@@ -442,7 +448,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Line%20TV.yaml"
     path: ./ruleset/Media_Line_TV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_MOO:
     type: http
     behavior: classical
@@ -450,7 +456,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/MOO.yaml"
     path: ./ruleset/Media_MOO.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_myTV_SUPER:
     type: http
     behavior: classical
@@ -458,7 +464,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/myTV%20SUPER.yaml"
     path: ./ruleset/Media_myTV_SUPER.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Niconico:
     type: http
     behavior: classical
@@ -466,7 +472,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Niconico.yaml"
     path: ./ruleset/Media_Niconico.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_ViuTV:
     type: http
     behavior: classical
@@ -474,7 +480,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/ViuTV.yaml"
     path: ./ruleset/Media_ViuTV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_ABC:
     type: http
     behavior: classical
@@ -482,7 +488,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/ABC.yaml"
     path: ./ruleset/Media_ABC.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Amazon:
     type: http
     behavior: classical
@@ -490,7 +496,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Amazon.yaml"
     path: ./ruleset/Media_Amazon.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_BBC_iPlayer:
     type: http
     behavior: classical
@@ -498,7 +504,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/BBC%20iPlayer.yaml"
     path: ./ruleset/Media_BBC_iPlayer.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_DAZN:
     type: http
     behavior: classical
@@ -506,7 +512,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/DAZN.yaml"
     path: ./ruleset/Media_DAZN.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Discovery_Plus:
     type: http
     behavior: classical
@@ -514,7 +520,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Discovery%20Plus.yaml"
     path: ./ruleset/Media_Discovery_Plus.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_encoreTVB:
     type: http
     behavior: classical
@@ -522,7 +528,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/encoreTVB.yaml"
     path: ./ruleset/Media_encoreTVB.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_F1_TV:
     type: http
     behavior: classical
@@ -530,7 +536,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/F1%20TV.yaml"
     path: ./ruleset/Media_F1_TV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Fox_Now:
     type: http
     behavior: classical
@@ -538,7 +544,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Fox%20Now.yaml"
     path: ./ruleset/Media_Fox_Now.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Hulu:
     type: http
     behavior: classical
@@ -546,7 +552,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Hulu.yaml"
     path: ./ruleset/Media_Hulu.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Pandora:
     type: http
     behavior: classical
@@ -554,7 +560,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Pandora.yaml"
     path: ./ruleset/Media_Pandora.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_PBS:
     type: http
     behavior: classical
@@ -562,7 +568,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/PBS.yaml"
     path: ./ruleset/Media_PBS.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Pornhub:
     type: http
     behavior: classical
@@ -570,7 +576,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Pornhub.yaml"
     path: ./ruleset/Media_Pornhub.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Soundcloud:
     type: http
     behavior: classical
@@ -578,7 +584,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Soundcloud.yaml"
     path: ./ruleset/Media_Soundcloud.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Bilibili:
     type: http
     behavior: classical
@@ -586,7 +592,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Bilibili.yaml"
     path: ./ruleset/Media_Bilibili.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_IQIYI:
     type: http
     behavior: classical
@@ -594,7 +600,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/IQIYI.yaml"
     path: ./ruleset/Media_IQIYI.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Letv:
     type: http
     behavior: classical
@@ -602,7 +608,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Letv.yaml"
     path: ./ruleset/Media_Letv.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Netease_Music:
     type: http
     behavior: classical
@@ -610,7 +616,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Netease%20Music.yaml"
     path: ./ruleset/Media_Netease_Music.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Tencent_Video:
     type: http
     behavior: classical
@@ -618,7 +624,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Tencent%20Video.yaml"
     path: ./ruleset/Media_Tencent_Video.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Youku:
     type: http
     behavior: classical
@@ -626,7 +632,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Youku.yaml"
     path: ./ruleset/Media_Youku.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_WeTV:
     type: http
     behavior: classical
@@ -634,7 +640,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/WeTV.yaml"
     path: ./ruleset/Media_WeTV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Apple_Music:
     type: http
     behavior: classical
@@ -642,7 +648,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Apple%20Music.yaml"
     path: ./ruleset/Media_Apple_Music.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Apple_News:
     type: http
     behavior: classical
@@ -650,7 +656,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Apple%20News.yaml"
     path: ./ruleset/Media_Apple_News.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Media_Apple_TV:
     type: http
     behavior: classical
@@ -658,7 +664,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Media/Apple%20TV.yaml"
     path: ./ruleset/Media_Apple_TV.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Crypto:
     type: inline
     behavior: classical
@@ -671,7 +677,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Discord.yaml"
     path: ./ruleset/Discord.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Google_FCM:
     type: http
     behavior: classical
@@ -679,7 +685,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Google%20FCM.yaml"
     path: ./ruleset/Google_FCM.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Microsoft:
     type: http
     behavior: classical
@@ -687,7 +693,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Microsoft.yaml"
     path: ./ruleset/Microsoft.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   # Keep DNS coverage available even before the first provider download.
   AI_Suite:
     type: inline
@@ -701,7 +707,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/PayPal.yaml"
     path: ./ruleset/PayPal.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Scholar:
     type: http
     behavior: classical
@@ -709,7 +715,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Scholar.yaml"
     path: ./ruleset/Scholar.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Speedtest:
     type: http
     behavior: classical
@@ -717,7 +723,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Speedtest.yaml"
     path: ./ruleset/Speedtest.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Steam:
     type: http
     behavior: classical
@@ -725,7 +731,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Steam.yaml"
     path: ./ruleset/Steam.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   TikTok:
     type: http
     behavior: classical
@@ -733,7 +739,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/TikTok.yaml"
     path: ./ruleset/TikTok.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Apple_Push:
     type: http
     behavior: classical
@@ -741,7 +747,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Apple%20Push.yaml"
     path: ./ruleset/Apple_Push.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Apple:
     type: http
     behavior: classical
@@ -749,7 +755,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Apple.yaml"
     path: ./ruleset/Apple.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Telegram:
     type: http
     behavior: classical
@@ -757,7 +763,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Telegram.yaml"
     path: ./ruleset/Telegram.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   miHoYo:
     type: http
     behavior: classical
@@ -765,7 +771,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/miHoYo.yaml"
     path: ./ruleset/miHoYo.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Proxy:
     type: http
     behavior: classical
@@ -773,7 +779,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Proxy.yaml"
     path: ./ruleset/Proxy.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   GeolocationCN:
     type: file
     behavior: classical
@@ -786,7 +792,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Domestic.yaml"
     path: ./ruleset/Domestic.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   Domestic_IPs:
     type: http
     behavior: classical
@@ -794,7 +800,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/dler-io/Rules@main/Clash/Provider/Domestic%20IPs.yaml"
     path: ./ruleset/Domestic_IPs.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
   ASN_China:
     type: http
     behavior: classical
@@ -802,7 +808,7 @@ rule-providers:
     url: "https://fastly.jsdelivr.net/gh/VirgilClyne/GetSomeFries@main/ruleset/ASN.China.yaml"
     path: ./ruleset/ASN_China.yaml
     interval: 86400
-    proxy: DIRECT
+    proxy: {{clashRuleDownloadVia}}
 
 rules:
   # Pinned hosts first: a LAN address only DIRECT can reach. A tailnet

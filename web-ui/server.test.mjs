@@ -277,6 +277,56 @@ test('renders the selected profiles from the saved revision and honors outDir', 
   assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-iOS.conf'].sort())
 })
 
+test('Clash routes only HTTP rule downloads through the configured proxy', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  delete config.clashRuleDownloadVia
+  for (const expected of ['DIRECT', '"My VPS 1"']) {
+    await writeFile(configPath, JSON.stringify(config))
+    const { revision } = await (await api()).json()
+    assert.equal((await generate({ profiles: ['clash'], sync: false, revision })).status, 200)
+    const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+    const [before, rules] = clash.split('\nrule-providers:\n')
+    assert.doesNotMatch(before, /^    proxy: "My VPS 1"$/m)
+    const providers = rules.split('\nrules:')[0].split(/^  [\w-]+:$/m).slice(1)
+    assert.ok(providers.some(p => p.includes('type: http')))
+    for (const provider of providers) {
+      const via = provider.match(/^    proxy: (.+)$/m)?.[1]
+      assert.equal(via, provider.includes('type: http') ? expected : undefined)
+    }
+    config.clashRuleDownloadVia = 'My VPS 1'
+  }
+})
+
+test('Clash preserves shared Surge group order and icons, including custom names and optional groups', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  config.relayGroup = 'First Hop'
+  config.subscriptions[0].icon = 'https://example.com/feed.png'
+  config.subscriptions[0].downloadVia = 'My VPS 1'
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['macos', 'clash'], sync: false, revision })).status, 200)
+  const surge = await readFile(join(config.outDir, 'Shared.ini'), 'utf8')
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  const selectors = surge.split('[Proxy Group]')[1].split('\n[')[0].split('\n')
+    .filter(line => /^[^#\s].* = (?:select|url-test|smart),/.test(line))
+    .map(line => [line.split(' = ')[0], line.match(/icon-url=([^,\s]+)/)?.[1]])
+  const groups = clash.split('\nproxy-groups:\n')[1].split('\nrule-providers:')[0]
+    .split(/^  - name: /m).slice(1).map(block => {
+      const name = JSON.parse(block.split('\n')[0])
+      const icons = [...block.matchAll(/^    icon: (.+)$/gm)]
+      assert.ok(icons.length <= 1, `duplicate icon for ${name}`)
+      return [name, icons.length ? JSON.parse(icons[0][1]) : undefined]
+    })
+  const names = new Set(groups.map(([name]) => name))
+  for (const key of ['First Hop', 'Tailnet Peers', 'Anthropic 👑', 'Provider One', 'Auto - UrlTest']) assert.ok(names.has(key))
+  assert.deepEqual(groups, selectors.filter(([name]) => names.has(name)))
+  assert.match(clash, /^    proxy: "My VPS 1"$/m)
+})
+
 test('adds AI-only exits to opted-in groups without changing the default or engine scope', async t => {
   const { api, configPath, directory, generate } = await fixture(t)
   const config = await exampleConfig()

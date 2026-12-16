@@ -31,6 +31,7 @@
     "Default relayGroup: \"Relay\"."
   ],
   "relayGroup": "Relay",
+  "clashRuleDownloadVia": "DIRECT",
 
   "$comment_vps": [
     "Required: name, type, server, port.",

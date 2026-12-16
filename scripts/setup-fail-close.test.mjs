@@ -74,6 +74,8 @@ test('all Clash targets share a TUN-enabled profile with DoH bootstrap and AI DN
   assert.match(profile, /^  default-nameserver:\n(?:    #.*\n)*    - https:\/\/1\.1\.1\.1\/dns-query\n    - https:\/\/8\.8\.8\.8\/dns-query\n  nameserver:/m)
   assert.doesNotMatch(profile, /\{\{/)
   assert.match(profile, /^  enhanced-mode: fake-ip$/m)
+  assert.match(profile, /^  direct-nameserver-follow-policy: true$/m)
+  assert.match(profile, /^  direct-nameserver:\n    - https:\/\/223\.5\.5\.5\/dns-query\n    - https:\/\/223\.6\.6\.6\/dns-query$/m)
   assert.equal(profile.match(/^  nameserver-policy:/gm)?.length, 1)
   assert.equal(profile.match(/"rcode:\/\/refused"/g)?.length, 4)
   for (const [list, group] of [['Anthropic', 'Anthropic 👑'], ['OpenAI', 'OpenAI'], ['Gemini', 'Gemini'], ['AI_Suite', 'AI Suite']]) {

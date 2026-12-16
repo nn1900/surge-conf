@@ -331,7 +331,7 @@ const subs = (cfg.subscriptions ?? []).map((s, i) => {
     `    url: "${need(s, 'clash', `subscription "${name}"`)}"`,
     `    path: ./providers/${key}.yaml`,
     `    interval: ${s.interval ?? 3600}`,
-    `    proxy: ${s.downloadVia ?? 'DIRECT'}`,
+    `    proxy: ${yamlScalar(s.downloadVia ?? 'DIRECT')}`,
     ...(prefix || s.clashOverride
       ? [
           `    override:`,
@@ -597,6 +597,7 @@ const computed = {
   'subscriptions.groupsMember': subs.map((s) => `, ${q(s.includeName)}`).join(''),
   'subscriptions.use': `[${subs.map((s) => s.key).join(', ')}]`,
   relayGroup,
+  clashRuleDownloadVia: yamlScalar(cfg.clashRuleDownloadVia ?? 'DIRECT'),
   'macminitw.surgeTailnet': mm?.surgeTailnet ?? '',
   'macminitw.surgeTailnetMember': mm?.surgeTailnetMember ?? '',
   ...Object.fromEntries(platforms.map((p) => [`macminitw.surgeTailscaleSection.${p}`, mm?.surgeTailscaleSection(p) ?? ''])),
@@ -680,11 +681,27 @@ if (!selected.length) {
   ])
 }
 
+// Keep static group artwork in Shared.base.ini, including for Clash-only builds.
+// Subscription and home groups already take their icons from the same config.
+function addClashGroupIcons(body) {
+  const shared = readFileSync(join(root, 'Shared.base.ini'), 'utf8')
+  const icons = new Map()
+  for (const [, name, url] of shared.matchAll(/^([^#\s=][^=\n]*?) = select, .*?, icon-url=([^,\s]+)/gm)) {
+    icons.set(name === '{{relayGroup}}' ? relayGroup : name, url)
+  }
+  // Insert after the selector's proxies list, before any use/filter fields.
+  return body.replace(/^  - name: "([^"\n]+)"\n    type: select\n    proxies: .*$/gm, (block, name) => {
+    const icon = icons.get(name)
+    return icon ? `${block}\n    icon: ${JSON.stringify(icon)}` : block
+  })
+}
+
 const rendered = []
 for (const t of selected) {
   let body = readFileSync(join(root, t), 'utf8')
   body = expandLoops(body)
   body = interpolate(body, null)
+  if (t === 'Clash.base.yaml') body = addClashGroupIcons(body)
   rendered.push([t.replace(/\.base\.(ini|ya?ml|conf)$/, '.$1'), body])
 }
 
