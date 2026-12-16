@@ -57,30 +57,28 @@ test('Clash rejects unrelated owners, missing sockets, split and rejected routes
   }
 })
 
-test('TUN and encrypted bootstrap are opt-in, without rendering Surge profiles', t => {
+test('all Clash targets share a TUN-enabled profile with DoH bootstrap and AI DNS protection', t => {
   const out = mkdtempSync(join(tmpdir(), 'clash-profile-'))
   t.after(() => rmSync(out, { recursive: true, force: true }))
   function render(flag) {
     execFileSync(process.execPath, ['scripts/gen-conf.mjs', '--config', 'conf-gen.example.json', flag, '--out', out], { cwd })
     return readFileSync(join(out, 'Clash.yaml'), 'utf8')
   }
-  const normal = render('--clash')
-  const tun = render('--clash-tun')
-  assert.match(normal, /tun:\n  enable: false/)
-  assert.match(normal, /default-nameserver:\n    - 1\.1\.1\.1/)
-  assert.match(tun, /tun:\n  enable: true\n  dns-mode: native\n  strict-route: true/)
-  assert.match(tun, /default-nameserver:\n(?:.*\n)*?    - https:\/\/1\.1\.1\.1\/dns-query/)
-  assert.doesNotMatch(tun, /\{\{/)
-  for (const profile of [normal, tun]) {
-    assert.match(profile, /^  enhanced-mode: fake-ip$/m)
-    assert.equal(profile.match(/^  nameserver-policy:/gm)?.length, 1)
-    assert.equal(profile.match(/"rcode:\/\/refused"/g)?.length, 4)
-    for (const [list, group] of [['Anthropic', 'Anthropic 👑'], ['OpenAI', 'OpenAI'], ['Gemini', 'Gemini'], ['AI_Suite', 'AI Suite']]) {
-      assert.ok(profile.includes(`    "rule-set:${list}": "rcode://refused"\n`))
-      assert.ok(profile.includes(`  ${list}:\n    type: inline\n`))
-      assert.ok(profile.includes(`  - name: "${group}"\n`))
-    }
-  }
+  const profile = render('--clash')
+  assert.equal(render('--clash-tun'), profile)
   assert.equal(existsSync(join(out, 'Shared.ini')), false)
   assert.equal(existsSync(join(out, 'Surge-Macos.conf')), false)
+  assert.equal(render('--all'), profile)
+  assert.match(profile, /^tun:\n  enable: true\n  dns-mode: native\n  strict-route: true/m)
+  assert.match(profile, /^  auto-route: true$/m)
+  assert.match(profile, /^  default-nameserver:\n(?:    #.*\n)*    - https:\/\/1\.1\.1\.1\/dns-query\n    - https:\/\/8\.8\.8\.8\/dns-query\n  nameserver:/m)
+  assert.doesNotMatch(profile, /\{\{/)
+  assert.match(profile, /^  enhanced-mode: fake-ip$/m)
+  assert.equal(profile.match(/^  nameserver-policy:/gm)?.length, 1)
+  assert.equal(profile.match(/"rcode:\/\/refused"/g)?.length, 4)
+  for (const [list, group] of [['Anthropic', 'Anthropic 👑'], ['OpenAI', 'OpenAI'], ['Gemini', 'Gemini'], ['AI_Suite', 'AI Suite']]) {
+    assert.ok(profile.includes(`    "rule-set:${list}": "rcode://refused"\n`))
+    assert.ok(profile.includes(`  ${list}:\n    type: inline\n`))
+    assert.ok(profile.includes(`  - name: "${group}"\n`))
+  }
 })

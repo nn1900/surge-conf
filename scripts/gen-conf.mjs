@@ -57,8 +57,8 @@ Usage
 
 Options
   --surge           render the Surge profiles              (default)
-  --clash           render the Clash profile
-  --clash-tun       render Clash with macOS TUN, native DNS and DoH bootstrap
+  --clash           render the shared Mihomo profile with TUN and DoH bootstrap
+  --clash-tun       backwards-compatible alias for --clash
   --all             render both
   --ios, --macos    render only that Surge platform, plus the shared includes
                     it needs. Discovered from the Surge-<platform>.base.conf
@@ -143,10 +143,9 @@ if (unknown.length) {
 // Naming a target replaces the default rather than adding to it. Naming a
 // platform implies --surge, since platforms only exist within Surge.
 const wantAll = argv.includes('--all')
-const clashTun = argv.includes('--clash-tun')
 const asked = {
   surge: argv.includes('--surge') || wantPlatforms.length > 0,
-  clash: argv.includes('--clash') || clashTun,
+  clash: argv.includes('--clash') || argv.includes('--clash-tun'),
 }
 const targets = wantAll
   ? { surge: true, clash: true }
@@ -618,8 +617,6 @@ const computed = {
 }
 
 const lists = {
-  clashTun: clashTun ? [{}] : [],
-  clashProxyOnly: clashTun ? [] : [{}],
   vps,
   vpsSurge: vps.filter((v) => v.engines.includes('surge')),
   vpsClash: vps.filter((v) => v.engines.includes('clash')),

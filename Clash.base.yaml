@@ -81,15 +81,9 @@ dns:
     - "+.ts.net"
 {{clashHostPins.fakeIpFilter}}
   default-nameserver:
-{{#clashTun}}
-    # The macOS guard blocks physical port 53 even while the tunnel is up.
+    # Bootstrap DoH without plaintext DNS, even before TUN is available.
     - https://1.1.1.1/dns-query
     - https://8.8.8.8/dns-query
-{{/clashTun}}
-{{#clashProxyOnly}}
-    - 1.1.1.1
-    - 8.8.8.8
-{{/clashProxyOnly}}
   nameserver:
     - https://cloudflare-dns.com/dns-query
     - https://dns.google/dns-query
@@ -107,16 +101,11 @@ dns:
     - https://223.5.5.5/dns-query
     - https://223.6.6.6/dns-query
 
-# Transparent proxying. Off by default because it needs elevated privileges.
+# Native Mihomo starts TUN. Verge uses its saved switch; Android owns the VPN.
 tun:
-{{#clashTun}}
   enable: true
   dns-mode: native
   strict-route: true
-{{/clashTun}}
-{{#clashProxyOnly}}
-  enable: false
-{{/clashProxyOnly}}
   stack: mixed
   auto-route: true
   auto-redirect: true

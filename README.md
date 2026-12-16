@@ -75,6 +75,14 @@ the address in the editor header or one of the URLs printed at startup.
 Generate the Clash profile first; the server picks up regenerated files without
 restarting. The editor and its API stay on `127.0.0.1:4173`.
 
+All Clash builds (`--clash`, `--all`, and the legacy `--clash-tun` alias)
+serve the same `Clash.yaml` with `tun.enable: true` and IP-based DoH bootstrap.
+Native Mihomo needs permission to create a tunnel. Clash Meta for Android
+uses its own VPN service. On macOS and Windows, [Clash Verge Rev 2.6.0](https://github.com/clash-verge-rev/clash-verge-rev/blob/v2.6.0/crates/clash-verge-config-render/src/tun.rs)
+overrides `tun.enable` with the app's saved TUN switch. Authorize the service
+and enable TUN once per installation, not on every import. A subscription
+cannot grant OS permissions or force Verge's switch on.
+
 The Clash URL serves credentials over unencrypted HTTP. Use it only on a
 trusted network; do not port-forward it. The listener defaults to all IPv4
 interfaces, with access limited to local/private addresses. Set `CLASH_HOST`
@@ -174,18 +182,11 @@ npm run setup:fail-close -- remove  # unload and uninstall
 
 ### Clash/Mihomo TUN
 
-Use a current Mihomo client such as Clash Verge Rev. Generate a separate
-profile with TUN, automatic routes, native macOS DNS and IP-based DoH bootstrap:
-
-```sh
-node scripts/gen-conf.mjs --clash-tun --out "$HOME/.config/surge-conf/clash-tun"
-```
-
-Import `~/.config/surge-conf/clash-tun/Clash.yaml` and enable TUN in the client. Normal
-`--clash` and `--all` builds keep TUN off. Let the client finish its first
-startup and download rules **before** installing the guard. Only one engine can
-be guarded at a time. If switching, remove the old guard and stop its tunnel
-first, from the local console.
+Use the [shared Clash profile](#import-clash-over-the-lan). Only one engine
+can be guarded at a time. If switching, use the local console to remove the
+old guard and stop its tunnel before starting another. Let the client finish
+its first startup and download rules **before** installing the new guard.
+Verify that TUN is actually routing traffic, not just enabled in the YAML:
 
 ```sh
 scripts/setup-fail-close.sh check --engine clash  # expect clash: online (utunN)
