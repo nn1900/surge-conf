@@ -277,6 +277,22 @@ test('renders the selected profiles from the saved revision and honors outDir', 
   assert.deepEqual((await readdir(config.outDir)).sort(), ['Clash.yaml', 'Rules', 'Shared.ini', 'Surge-iOS.conf'].sort())
 })
 
+test('Clash routes general DoH via a static node without changing bootstrap or DIRECT DNS', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'rendered')
+  config.clashDnsVia = 'My VPS 1'
+  config.subscriptions[0].testUrl = 'https://example.com/my-check'
+  await writeFile(configPath, JSON.stringify(config))
+  const { revision } = await (await api()).json()
+  assert.equal((await generate({ profiles: ['clash'], sync: false, revision })).status, 200)
+  const clash = await readFile(join(config.outDir, 'Clash.yaml'), 'utf8')
+  assert.equal(clash.match(/#My%20VPS%201/g)?.length, 2)
+  assert.ok(clash.includes('    - "https://1.1.1.1/dns-query#My%20VPS%201"\n    - "https://8.8.8.8/dns-query#My%20VPS%201"\n  nameserver-policy:'))
+  assert.ok(clash.includes('      url: https://example.com/my-check'))
+  assert.match(clash, /^  proxy-server-nameserver:\n    - https:\/\/223\.5\.5\.5\/dns-query$/m)
+})
+
 test('Clash routes only HTTP rule downloads through the configured proxy', async t => {
   const { api, configPath, directory, generate } = await fixture(t)
   const config = await exampleConfig()

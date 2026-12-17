@@ -32,6 +32,8 @@
   ],
   "relayGroup": "Relay",
   "clashRuleDownloadVia": "DIRECT",
+  "$comment_clashDnsVia": "Use a static Clash VPS name for general DoH, or DIRECT. Does not change DIRECT or proxy endpoint DNS.",
+  "clashDnsVia": "DIRECT",
 
   "$comment_vps": [
     "Required: name, type, server, port.",
@@ -139,7 +141,7 @@
     "interval   provider refresh, seconds. Default 3600.",
     "downloadVia  policy used to fetch the subscription. Default DIRECT, so it",
     "           does not depend on a working proxy to bootstrap.",
-    "testUrl    health-check URL. Default http://cp.cloudflare.com/generate_204.",
+    "testUrl    health-check URL. Default https://cp.cloudflare.com/generate_204.",
     "surgeParams  extra k=v appended to the Surge policy group.",
     "clashOverride  extra keys under the Clash provider's override:."
   ],
@@ -158,7 +160,7 @@
       "filter": "^(HK|JP|SG)",
       "interval": 3600,
       "downloadVia": "DIRECT",
-      "testUrl": "http://cp.cloudflare.com/generate_204",
+      "testUrl": "https://cp.cloudflare.com/generate_204",
       "surgeParams": { "policy-regex-filter": "IPLC|Relay" },
       "clashOverride": { "udp": true, "skip-cert-verify": false }
     }

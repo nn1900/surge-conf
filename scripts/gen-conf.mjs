@@ -260,6 +260,7 @@ const vps = (cfg.vps ?? []).map((v, i) => {
   }
 })
 
+const clashTestUrl = 'https://cp.cloudflare.com/generate_204'
 const subs = (cfg.subscriptions ?? []).map((s, i) => {
   const name = need(s, 'name', `subscriptions[${i}]`)
   const key = s.key ?? (name.toLowerCase().replace(/[^a-z0-9]+/g, '') || `sub${i}`)
@@ -341,7 +342,7 @@ const subs = (cfg.subscriptions ?? []).map((s, i) => {
       : []),
     `    health-check:`,
     `      enable: true`,
-    `      url: ${s.testUrl ?? 'http://cp.cloudflare.com/generate_204'}`,
+    `      url: ${s.testUrl ?? clashTestUrl}`,
     `      interval: 300`,
     `      lazy: true`,
     `      expected-status: 204`,
@@ -537,6 +538,14 @@ const hostPins = readHostPins(cfg.vars)
 if (hostPins.error) fail(hostPins.error)
 const surgeHostPins = hostPins.entries.map(([host, address]) => `${host} = ${address}`).join('\n')
 
+// Mihomo decodes DoH URL fragments, then treats & and = as option delimiters.
+// Require a static Clash node so a typo cannot silently bypass the proxy.
+const dnsVia = cfg.clashDnsVia ?? 'DIRECT'
+if (targets.clash && dnsVia !== 'DIRECT' &&
+    (/[&=]/.test(dnsVia) || !vps.some(v => v.name === dnsVia && v.engines.includes('clash')))) {
+  fail('clashDnsVia must be DIRECT or a Clash VPS name without & or =')
+}
+
 const computed = {
   // [Host] pins each name to its /etc/hosts address; [Rule] sends it DIRECT
   // ahead of every other rule.
@@ -597,7 +606,9 @@ const computed = {
   'subscriptions.groupsMember': subs.map((s) => `, ${q(s.includeName)}`).join(''),
   'subscriptions.use': `[${subs.map((s) => s.key).join(', ')}]`,
   relayGroup,
+  clashTestUrl,
   clashRuleDownloadVia: yamlScalar(cfg.clashRuleDownloadVia ?? 'DIRECT'),
+  clashDnsRoute: dnsVia === 'DIRECT' ? '' : `#${encodeURIComponent(dnsVia)}`,
   'macminitw.surgeTailnet': mm?.surgeTailnet ?? '',
   'macminitw.surgeTailnetMember': mm?.surgeTailnetMember ?? '',
   ...Object.fromEntries(platforms.map((p) => [`macminitw.surgeTailscaleSection.${p}`, mm?.surgeTailscaleSection(p) ?? ''])),

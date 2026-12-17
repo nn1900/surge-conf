@@ -8,7 +8,8 @@ The per-vendor AI lists (`Rules/Anthropic.list`, `OpenAI.list`, `Gemini.list`)
 the Google lists (`Google.list`, `Google_Shared.list`), `Meta.list`, and
 `Crypto.list` are maintained here instead and inlined into the Clash profile.
 `Rules/GeolocationCN.list` is a snapshot of v2fly `geosite:cn`, matched to
-`Domestic` ahead of the dler-io list.
+`Domestic` ahead of the dler-io list. Clash embeds it so a LAN subscription
+doesn't need a separate `Rules/` directory.
 
 ## Layout
 
@@ -104,14 +105,24 @@ For remote rule lists, set the separate top-level `clashRuleDownloadVia` in
 `conf-gen.json` to a static proxy name. This defaults to `DIRECT` and applies
 only to HTTP rule providers, not inline rules, local files or user traffic.
 
-### AI DNS in Clash
+Clash subscription health checks and `Auto - UrlTest` use HTTPS by default.
+An explicit `subscriptions[].testUrl` overrides the provider's test URL.
+
+### DNS in Clash
+
+Set `clashDnsVia` in `conf-gen.json` to a static Clash VPS name to send
+ordinary Cloudflare and Google DoH requests through that node. It defaults to
+`DIRECT`. Both DoH URLs use IP addresses, so they need no DNS bootstrap.
+This setting is independent of rule downloads and the selected `Proxy` group.
 
 Mihomo returns a fake IPv4 address locally and recovers the hostname when
 an app connects. For TCP through a domain-capable exit such as Snell or
 VLESS, the exit resolves that hostname. If Mihomo needs a real DNS answer
 for an `Anthropic`, `OpenAI`, `Gemini` or `AI_Suite` domain, `rcode://refused`
 refuses it locally instead of querying an upstream server. This can break
-UDP or other features that require real addresses. AliDNS over HTTPS resolves
+UDP or other features that require real addresses. Clash rejects UDP/443 for
+those four rule sets so QUIC clients can retry over TCP. Other UDP traffic,
+including NTP, keeps its existing routing. AliDNS over HTTPS resolves
 proxy endpoints and `DIRECT` destinations. `direct-nameserver-follow-policy`
 keeps the AI refusals in effect for direct lookups. This policy does not
 cover an app's own DoH, names outside the lists or traffic outside the VPN.

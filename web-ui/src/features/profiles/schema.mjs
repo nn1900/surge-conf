@@ -41,7 +41,7 @@ export const fields = {
       ['clashFilter', 'Clash filter override', 'regex', 'Optional; cannot contain a backtick'],
       ['interval', 'Refresh interval (seconds)', 'positive', '', '3600'],
       ['downloadVia', 'Download policy', 'text', '', 'DIRECT'],
-      ['testUrl', 'Health check URL', 'url', '', 'http://cp.cloudflare.com/generate_204'],
+      ['testUrl', 'Health check URL', 'url', '', 'https://cp.cloudflare.com/generate_204'],
       ['surgeParams', 'Surge parameters', 'object', 'Extra options on the Surge policy group', { 'policy-regex-filter': 'text', 'external-policy-modifier': 'text', hidden: 'boolean' }],
       ['clashOverride', 'Clash overrides', 'object', 'Overrides applied to nodes in the Clash feed', { udp: 'boolean', 'skip-cert-verify': 'boolean', 'additional-prefix': 'text', 'additional-suffix': 'text' }],
     ],

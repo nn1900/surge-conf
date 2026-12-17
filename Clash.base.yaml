@@ -85,8 +85,9 @@ dns:
     - https://1.1.1.1/dns-query
     - https://8.8.8.8/dns-query
   nameserver:
-    - https://cloudflare-dns.com/dns-query
-    - https://dns.google/dns-query
+    # IP literals avoid a direct bootstrap lookup for the DoH hostnames.
+    - "https://1.1.1.1/dns-query{{clashDnsRoute}}"
+    - "https://8.8.8.8/dns-query{{clashDnsRoute}}"
   nameserver-policy:
 {{macminitw.clashNameserverPolicy}}
     # Fake IP preserves the hostname for resolution by the exit proxy.
@@ -101,8 +102,7 @@ dns:
   direct-nameserver:
     - https://223.5.5.5/dns-query
     - https://223.6.6.6/dns-query
-  # Resolve proxy endpoints before any tunnel is usable. IP-based DoH avoids
-  # bootstrapping cloudflare-dns.com on networks where it times out.
+  # Proxy endpoints must resolve independently of the selected DNS exit.
   proxy-server-nameserver:
     - https://223.5.5.5/dns-query
     - https://223.6.6.6/dns-query
@@ -241,7 +241,7 @@ proxy-groups:
     type: url-test
     hidden: true
     use: {{subscriptions.use}}{{subscriptions.clashFilter}}
-    url: http://cp.cloudflare.com/generate_204
+    url: {{clashTestUrl}}
     interval: 3600
     tolerance: 100
     expected-status: 204   # a captive portal answering 200 is not a live node
@@ -780,11 +780,12 @@ rule-providers:
     path: ./ruleset/Proxy.yaml
     interval: 86400
     proxy: {{clashRuleDownloadVia}}
+  # LAN subscriptions deliver one YAML file, not the Surge Rules/ directory.
   GeolocationCN:
-    type: file
+    type: inline
     behavior: classical
-    format: text
-    path: ./Rules/GeolocationCN.list
+    payload:
+{{clashPayload.GeolocationCN}}
   Domestic:
     type: http
     behavior: classical
@@ -816,7 +817,12 @@ rules:
 {{clashHostPins.rules}}
   # Tailnet peers, and the Tailscale control plane kept off that proxy.
 {{macminitw.clashTailnetRules}}
-  # Resolve AI destinations at the selected remote proxy, before IP-based rules.
+  # Reject AI QUIC before proxy selection. TCP can pass the hostname to the
+  # exit; UDP would demand a real DNS answer that the policies above refuse.
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Anthropic)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,OpenAI)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,Gemini)),REJECT
+  - AND,((NETWORK,UDP),(DST-PORT,443),(RULE-SET,AI_Suite)),REJECT
   # Vendor lists come first; the upstream AI_Suite list still names their hosts
   # but only catches what they leave.
   - RULE-SET,Anthropic,Anthropic 👑
