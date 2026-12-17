@@ -166,6 +166,13 @@ other listed crypto services. The **Crypto** group includes Bybit’s main,
 regional, API, and testnet domains. It defaults to Direct; select another exit
 in your client without changing **Finance**, which still handles PayPal.
 
+### Surge 6.13 and later
+
+`Proxy` defaults to `Auto - Smart` for new selections. Surge remembers existing
+choices; to opt in, run `surge-cli policy-group set Proxy 'Auto - Smart'`.
+This does not change the manual AI or Relay groups. Connectivity probes use
+HTTPS. Set logging on each device in Diagnostic Settings, not via `loglevel`.
+
 ## Optional kill switch (macOS)
 
 [`scripts/setup-fail-close.sh`](scripts/setup-fail-close.sh) supports Surge
@@ -197,9 +204,11 @@ Internet and VPN traffic and outbound TCP/UDP ports 53 and 853 on every
 interface. Localhost, the selected LAN, DHCP, Bonjour and link-local Apple
 Continuity traffic remain available. This isn't DNS content inspection: HTTPS
 to a LAN resolver remains possible. With the tunnel healthy, only direct DNS on the
-selected adapter is blocked. Keep Surge's own VIF Lockdown enabled where
-available: polling once a second and starting via launchd leave possible gaps
-during transitions and early boot.
+selected adapter is blocked. The Mac template enables Surge's VIF Lockdown
+(`vif-lockdown = true`, incompatible with `compatibility-mode = 5`). Its reject
+routes complement PF during transitions, but are released at logout or reboot.
+PF polls once a second and starts via launchd; early boot is not covered
+until the guard starts.
 
 ```sh
 npm run setup:fail-close -- status
@@ -288,10 +297,14 @@ keeps it in `state-dir`. Set `authKey.clash` only to use a different key. Set
 through that node. Without it, `Tailnet` reaches peers and is not offered as
 an internet exit.
 
-Set `tailscale.dnsServer` unless the tailnet defines global nameservers in its
-DNS settings. Surge's Tailscale policy otherwise has no resolver, and every
-hostname through the exit node fails with "No available upstream DNS server",
-while bare IPs still work.
+`macminitw.tailscale.dnsServer` accepts a shared list or per-platform lists.
+Surge 6.13 uses the device network for resolvers not covered by a peer, subnet
+route or selected exit. For a Mac with an exit and an iPhone without one, use
+`{"macos": ["1.1.1.1", "8.8.8.8"]}` to avoid explicitly sending iOS tailnet
+queries to public resolvers. An omitted platform inherits tailnet DNS; review
+its global nameservers too. Without an upstream resolver, hostname lookups
+through an exit can fail with "No available upstream DNS server" even when
+bare IPs work. For peer-only access, use MagicDNS, pinned names or IPs.
 
 Set `tailscale.autoAddMagicDnsRule` per platform, e.g. `{ "ios": true,
 "macos": false }`, to reach tailnet devices from the iPhone (Surge is its only

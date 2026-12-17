@@ -378,7 +378,7 @@ const list = (a) => a.join(', ')
 // Surge's parameter values are comma-separated; quote names with spaces.
 const sv = (s) => (/[\s"]/.test(s) ? `"${s}"` : s)
 
-const perPlatform = (v, platform) => (v && typeof v === 'object' ? v[platform] : v)
+const perPlatform = (v, platform) => (v && typeof v === 'object' && !Array.isArray(v) ? v[platform] : v)
 
 const mm = (() => {
   const m = cfg.macminitw
@@ -419,6 +419,18 @@ const mm = (() => {
   const tsName = ts ? need(ts, 'name', 'macminitw.tailscale') : null
   const tsSection = ts ? need(ts, 'section', 'macminitw.tailscale') : null
 
+  // Surge 6.13 sends DNS outside the tunnel if no tailnet route covers the
+  // resolver. A platform without an exit can omit the resolver list entirely.
+  const tailnetDns = (platform) => {
+    const value = perPlatform(ts.dnsServer, platform)
+    if (value == null || value === '') return []
+    const servers = Array.isArray(value) ? value : [value]
+    if (servers.some(s => typeof s !== 'string' || !s.trim() || /[\r\n]/.test(s))) {
+      fail(`macminitw.tailscale.dnsServer: expected a resolver or list of resolvers (${platform})`)
+    }
+    return servers.length ? [`dns-server = ${list(servers)}`] : []
+  }
+
   const surgeNodes = nodes.filter((n) => n.engines.includes('surge'))
   const clashNodes = nodes.filter((n) => n.engines.includes('clash'))
   const surgeMembers = [...surgeNodes.map((n) => q(n.name)), ...(ts ? [q(tsName)] : [])]
@@ -443,10 +455,7 @@ const mm = (() => {
          perPlatform(ts.authKey, platform) ? `auth-key = ${perPlatform(ts.authKey, platform)}` : 'interactive-login = true',
          `exit-node = ${perPlatform(ts.exitNode, platform) ?? 'none'}`,
          `auto-add-magic-dns-rule = ${perPlatform(ts.autoAddMagicDnsRule, platform) ?? true}`,
-         // Without it the policy uses the tailnet's DNS servers; a tailnet with
-         // none fails every lookup through the exit node ("No available
-         // upstream DNS server"). Queries are routed through the exit node.
-         ...(ts.dnsServer ? [`dns-server = ${[].concat(ts.dnsServer).join(', ')}`] : [])].join('\n')
+         ...tailnetDns(platform)].join('\n')
       : '',
     surgeGroups: [
       `${via} = select, ${list(hops.map(hopRef))}${m.via?.icon ? `, icon-url=${m.via.icon}` : ''}`,

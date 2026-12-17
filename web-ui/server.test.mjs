@@ -235,6 +235,37 @@ test('combines legacy host pins in both profiles and stores a single shared vari
   assert.equal(saved.vars.SURGE_API_KEY, config.vars.SURGE_API_KEY)
 })
 
+test('Surge 6.13 retains Mac lockdown and supports per-platform Tailscale DNS', async t => {
+  const { api, configPath, directory, generate } = await fixture(t)
+  const config = await exampleConfig()
+  config.outDir = join(directory, 'surge')
+  async function render(dnsServer) {
+    config.macminitw.tailscale.dnsServer = dnsServer
+    await writeFile(configPath, JSON.stringify(config))
+    const { revision } = await (await api()).json()
+    assert.equal((await generate({ profiles: ['ios', 'macos'], sync: false, revision })).status, 200)
+    return Promise.all(['Surge-Macos.conf', 'Surge-iOS.conf', 'Shared.ini'].map(name =>
+      readFile(join(config.outDir, name), 'utf8')))
+  }
+  const tailnet = text => text.split('[Tailscale personal]')[1].split('\n[')[0]
+  const [mac, ios, shared] = await render({ macos: ['1.1.1.1', '8.8.8.8'] })
+  assert.match(mac, /^vif-lockdown = true$/m)
+  assert.doesNotMatch(ios, /vif-lockdown/)
+  for (const profile of [mac, ios]) {
+    assert.doesNotMatch(profile, /^loglevel\s*=/m)
+    assert.match(profile, /^internet-test-url = https:\/\//m)
+    assert.match(profile, /^proxy-test-url = https:\/\//m)
+  }
+  assert.match(shared, /^Proxy = select, "Auto - Smart", "Auto - UrlTest",/m)
+  assert.match(shared, /^Auto - UrlTest = url-test, .*url=https:\/\//m)
+  assert.match(tailnet(mac), /^dns-server = 1\.1\.1\.1, 8\.8\.8\.8$/m)
+  assert.doesNotMatch(tailnet(ios), /^dns-server =/m)
+  const [sharedMac, sharedIos] = await render(['192.0.2.1', '192.0.2.2'])
+  for (const profile of [sharedMac, sharedIos]) {
+    assert.match(tailnet(profile), /^dns-server = 192\.0\.2\.1, 192\.0\.2\.2$/m)
+  }
+})
+
 test('renders the selected profiles from the saved revision and honors outDir', async t => {
   const { api, base, configPath, directory, generate } = await fixture(t)
   const options = { profiles: ['macos', 'ios', 'clash'], sync: false, revision: null }

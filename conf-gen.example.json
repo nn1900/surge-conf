@@ -77,8 +77,9 @@
     "          name, section, exitNode (default none; per platform, and",
     "          exitNode.clash opts the Clash node into the exit group), autoAddMagicDnsRule",
     "          (default true; or per platform, e.g. { \"ios\": true, \"macos\": false }",
-    "          when the Mac runs the Tailscale app), dnsServer (list; needed when the tailnet has no",
-    "          global nameservers, or lookups through the exit node fail).",
+    "          when the Mac runs the Tailscale app), dnsServer (shared list or per platform).",
+    "          On Surge 6.13, only set servers covered by a peer, subnet route or exit node",
+    "          to avoid sending queries over the device network. Omit a platform to inherit tailnet DNS.",
     "          It signs in interactively unless authKey is set (a value or per",
     "          platform, e.g. { \"ios\": \"tskey-auth-…\" }). A reusable key is",
     "          shared with Clash, which registers its own node; authKey.clash",
@@ -110,7 +111,7 @@
         "clashParams": { "cipher": "2022-blake3-aes-128-gcm", "udp": true }
       }
     ],
-    "tailscale": { "name": "Tailnet", "section": "personal", "exitNode": "home-mac", "autoAddMagicDnsRule": { "ios": true, "macos": false }, "dnsServer": ["1.1.1.1", "8.8.8.8"] }
+    "tailscale": { "name": "Tailnet", "section": "personal", "exitNode": { "macos": "home-mac", "ios": "none" }, "autoAddMagicDnsRule": { "ios": true, "macos": false }, "dnsServer": { "macos": ["1.1.1.1", "8.8.8.8"] } }
   },
 
   "$comment_subscriptions": [
